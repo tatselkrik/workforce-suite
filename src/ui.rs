@@ -2,6 +2,7 @@ mod work_activity_view;
 mod design;
 mod employee_finder;
 mod forms;
+mod overview_work;
 mod leadership_view;
 mod benefits_view;
 mod services_view;
@@ -115,6 +116,7 @@ pub struct HrisApp {
     employee_finder: Option<employee_finder::State>,
     employee_record_origin: Option<employee_finder::RecordOrigin>,
     services_state: services_view::State,
+    overview_work: overview_work::State,
     relations_state: relations_view::State,
     benefits_state: benefits_view::State,
     leadership_state: leadership_view::State,
@@ -393,6 +395,7 @@ impl HrisApp {
             directory_page: ListPager::default(),
             employee_view: EmployeeView::Directory,
             services_state: Default::default(),
+            overview_work: Default::default(),
             work_state: Default::default(),
             review_visit: None,
             review_filter: design::ReviewFilter::default(),
@@ -1682,6 +1685,10 @@ impl HrisApp {
                 workspaces::reconcile(page, self.employee_view, &self.data, false).1;
         }
         if self.page != page {
+            if self.my_work_has_draft() {
+                return;
+            }
+            self.overview_work.visit = None;
             if self.review_queue_has_draft() {
                 return;
             }
@@ -2654,6 +2661,8 @@ impl HrisApp {
 
     fn overview(&mut self, ui: &mut Ui) {
         self.overview_reviews(ui);
+        ui.add_space(12.0);
+        self.overview_my_work(ui);
         ui.add_space(12.0);
         let today = self.data.company.today();
         let active = self
@@ -4733,6 +4742,9 @@ impl eframe::App for HrisApp {
                         .add_enabled_ui(!form_open, |ui| self.review_queue_navigation(ui))
                         .inner
                     {
+                        return;
+                    }
+                    if ui.add_enabled_ui(!form_open, |ui| self.my_work_navigation(ui)).inner {
                         return;
                     }
                     let scroll_id = ("main_scroll", self.page as u8);

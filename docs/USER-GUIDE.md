@@ -1,8 +1,7 @@
 # Workforce Suite User Guide
 
-This guide explains everyday work in Workforce HR, Workforce Payroll and Workforce
-Employee for Android. Your company supplies the applications and accounts. The
-screens available to you depend on your assigned responsibilities and company settings.
+Use your company-supplied applications and accounts. Available screens depend on
+your responsibilities and company settings.
 
 ## Getting started
 
@@ -19,36 +18,38 @@ screens available to you depend on your assigned responsibilities and company se
 3. Press Enter on desktop or select **Sign in**. Complete any account-confirmation requirement communicated by your administrator.
 4. Review the company name and your profile before recording work.
 
-You do not need to choose a database or enter a company connection. Contact your
-administrator if the company branding or account is incorrect. Ordinary Employee
-accounts use the Android application; desktop access requires staff responsibilities.
+Company connections are preconfigured. Contact your administrator if the branding
+or account is incorrect. Ordinary Employees use Android; desktop access requires
+staff responsibilities.
 
-Each app signs in independently. Authentication stays in memory. Save your changes
-before signing out or closing an app. After process termination, sign in again.
+Sign in separately to each app. Sessions stay in memory. Save before closing or
+signing out; sign in again after restarting.
 
 ### Find your work
 
-Start with **Overview** in Workforce HR. **Needs your review** opens leave,
-attendance, overtime and daily report reviews assigned to your current scope.
-Choose a category to narrow the queue. **Review next** opens the next eligible
-item in that category. Use **Back to review queue** to keep your place. Save or
-discard an open decision before switching.
+Start with **Overview**. **Needs your review** lists eligible leave, attendance,
+overtime and daily report reviews. Choose a category; **Review next** follows that
+queue. **Back to review queue** keeps your place. Save or discard decisions before
+switching.
+
+**My work today** groups your interview feedback, assigned onboarding and service
+tasks, eligible appraisals and training. Filter and open a record; **Back to
+Overview** retains your category and page. Save or cancel edits first. Overdue
+deadlines use the company date; interview dates are not deadlines. **No due date**
+means none was recorded. Retry failed loads with **Load service assignments**.
 
 Press **Ctrl+F** to focus search in the Directory, daily attendance roster,
 Daily reports or Leave list.
 
-Use the sidebar to browse workspaces and the circular profile control for your
-personal details.
+Use the sidebar for workspaces and the circular profile for personal details.
+Workforce Employee shows only your own records, including for staff.
 
-In **Employees → Directory**, use **Previous** and **Next** to browse larger
-results. Select an employee's name to open their record.
+In **Employees → Directory**, browse with **Previous** and **Next**; select a name
+to open its record.
 
 In **Notifications → Document expiry**, filter **Overdue**, **Due today** or
-**Next 30 days**. **Open record** shows the exact document, even if titles are
-repeated. **Back to Notifications** returns to the filtered list.
-
-Workforce Payroll has its own financial navigation. Staff using Workforce Employee
-receive the same own-record view as any other employee.
+**Next 30 days**. **Open record** opens the exact document. **Back to Notifications**
+retains your filter.
 
 <!-- pagebreak -->
 

@@ -19,6 +19,9 @@ pub(super) struct State {
     pub certificates: bool,
 }
 impl State {
+    pub(super) fn showing_training(&self, id: Uuid) -> bool {
+        !self.certificates && self.notice_id == Some(id)
+    }
     pub(super) fn focus_employee(&mut self, id: Uuid) {
         self.employee = Some(id);
         self.search.clear();

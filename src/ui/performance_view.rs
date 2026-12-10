@@ -84,6 +84,10 @@ pub(super) struct State {
     cycles_closed: bool,
 }
 impl State {
+    pub(super) fn showing_review(&self, id: Uuid) -> bool {
+        self.tab == Tab::Appraisals && self.review_id == Some(id)
+    }
+    pub(super) fn showing_training(&self) -> bool { self.tab == Tab::Training }
     pub(super) fn focus_employee(&mut self, id: Uuid) {
         self.tab = Tab::Goals;
         self.goal_id = None;

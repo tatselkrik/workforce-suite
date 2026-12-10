@@ -141,6 +141,7 @@ impl HandlerFilter {
 #[derive(Default)]
 pub(super) struct State {
     context: Option<Context>,
+    accepted_access: Option<crate::access::Access>,
     selected: Option<Uuid>,
     form: Option<Form>,
     search: String,
@@ -154,6 +155,7 @@ impl State {
     }
     pub fn clear_context(&mut self) {
         self.context = None;
+        self.accepted_access = None;
         self.selected = None;
     }
     pub fn reject(&mut self) {
@@ -199,9 +201,27 @@ impl State {
             revoked = true;
         }
         self.context = Some(response.context);
+        self.accepted_access = Some(data.access.clone());
         self.error = None;
         Ok(revoked)
     }
+    pub(super) fn overview_context(&self, data: &Snapshot) -> Option<&Context> {
+        (self.accepted_access.as_ref() == Some(&data.access))
+            .then_some(self.context.as_ref()).flatten()
+    }
+    pub(super) fn open_assigned(&mut self, data: &Snapshot, id: Uuid) -> bool {
+        let permitted = self.overview_context(data).is_some_and(|c| {
+            c.ticket(id).is_ok_and(|t| t.company_id == data.company.id
+                && t.assignee_user_id == Some(data.access.user_id)
+                && t.status.active() && c.visible(t, &data.access))
+        });
+        if permitted && !self.editing() {
+            self.selected = Some(id);
+            return true;
+        }
+        false
+    }
+    pub(super) fn showing(&self, id: Uuid) -> bool { self.selected == Some(id) }
     fn show(&mut self, ui: &mut Ui, data: &Snapshot, busy: bool) -> Option<Operation> {
         ui.label(RichText::new("HR coordinates the queue. Other staff see their own requests and work assigned specifically to them. All replies are shared with the requester.").color(muted(ui)).small());
         let mut output = None;

@@ -116,6 +116,7 @@ pub(super) struct State {
     pub decision: Option<HiringAction>,
     pub pending: Option<HiringAction>,
     pub case_id: Option<Uuid>,
+    pub focused_task: Option<Uuid>,
     pub show_completed: bool,
     pub search: String,
     follow_ups: bool,
@@ -539,6 +540,21 @@ impl HrisApp {
         }
         if self.onboarding_state.task_form.is_some() {
             self.onboarding_task_form(ui);
+            return;
+        }
+        if let Some(id) = self.onboarding_state.focused_task {
+            if ui.button("Back to onboarding tasks").clicked() {
+                self.onboarding_state.focused_task = None;
+            }
+            if let Some(task) = self.data.onboarding.tasks.iter()
+                .find(|task| task.id == id && task.visible_to(&self.data)).cloned() {
+                if self.data.access.allows(crate::staff_roles::Capability::Recruiting) {
+                    ui.label(format!("{} · {}", task.employee_code, task.employee_name));
+                }
+                self.onboarding_task_card(ui, &task);
+            } else {
+                empty(ui, "This task is no longer available in your current assignment.");
+            }
             return;
         }
         let hr = self
