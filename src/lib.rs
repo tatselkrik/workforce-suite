@@ -5,6 +5,7 @@ pub mod attendance;
 pub mod attendance_imports;
 pub mod backend;
 pub mod breaks;
+pub mod bulk;
 pub mod calculations;
 pub mod contacts;
 pub mod corrections;

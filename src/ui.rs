@@ -4,6 +4,7 @@ mod employee_finder;
 mod employee_summary;
 mod search_index;
 mod forms;
+mod bulk_view;
 mod overview_work;
 mod queue_views;
 mod leadership_view;
@@ -120,6 +121,7 @@ pub struct HrisApp {
     applicant_search_origin: Option<employee_finder::State>,
     employee_record_origin: Option<employee_finder::RecordOrigin>,
     employee_visit: Option<employee_summary::Visit>,
+    bulk: Option<bulk_view::State>,
     services_state: services_view::State,
     overview_work: overview_work::State,
     queue_views_state: queue_views::State,
@@ -410,6 +412,7 @@ impl HrisApp {
             applicant_search_origin: None,
             employee_record_origin: None,
             employee_visit: None,
+            bulk: None,
             relations_state: Default::default(),
             benefits_state: Default::default(),
             organization: organization_view::State::default(),
@@ -1186,6 +1189,10 @@ impl HrisApp {
             if update.relations_rejected { self.relations_state.reject(); }
             match update.result {
                 Ok(data) => {
+                    if self.data.access != data.access || self.data.mode != data.mode
+                        || update.bulk_id.is_some_and(|id| self.bulk.as_ref().is_some_and(|b| b.confirmed(id))) {
+                        self.bulk = None;
+                    }
                     if data.access!=self.data.access || data.mode==Mode::SignedOut
                         || self.work_state.context.as_ref().is_some_and(|c|c.validate(&data).is_err()) {
                         self.work_state.clear();work_activity_view::clear_undo(ctx);
@@ -1674,6 +1681,10 @@ impl HrisApp {
     }
 
     fn navigate(&mut self, page: Page, ctx: &egui::Context) {
+        if self.bulk.is_some() {
+            self.notice = Some(("Finish or cancel the bulk update first.".into(), false));
+            return;
+        }
         if self.data.mode != Mode::SignedOut
             && !(self.desktop.product == crate::desktop::Product::Hris
                 && page == Page::Employees
@@ -2563,7 +2574,7 @@ impl HrisApp {
     }
 
     fn has_unsaved_edits(&self) -> bool {
-        self.queue_views_state.editing()
+        self.bulk.is_some() || self.queue_views_state.editing()
             || self.workspace_draft.as_ref().is_some_and(|d| d.changed())
             || self.employee_form.is_some()
             || self.document_form.is_some()
@@ -2762,6 +2773,10 @@ impl HrisApp {
     }
 
     fn employees(&mut self, ui: &mut Ui) {
+        if self.bulk.is_some() {
+            self.bulk_editor(ui);
+            return;
+        }
         if self.employee_form.is_some() {
             self.employee_record(ui);
             return;
@@ -2891,6 +2906,11 @@ impl HrisApp {
                 self.employee_status = Some(EmployeeStatus::Active);
                 self.employment_type_filter = EmploymentFilter::All;
                 self.work_location_filter = EmploymentFilter::All;
+            }
+            if crate::bulk::allowed(&self.data)
+                && ui.add_enabled(!self.has_unsaved_edits(), egui::Button::new("Bulk update")).clicked()
+            {
+                self.bulk = Some(bulk_view::State::new(self));
             }
         });
         if previous
@@ -4744,6 +4764,7 @@ impl eframe::App for HrisApp {
                             && !form_open
                             && !self.review_queue_has_draft()
                             && self.employee_form.is_none()
+                            && self.bulk.is_none()
                             && !self.staff_provision_state.has_draft()
                             && !self.hiring_state.editing()
                             && !self.recruiting_state.editing()

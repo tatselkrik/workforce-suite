@@ -632,3 +632,45 @@ requests you can access. Choose **Refresh requests** to check for changes.
 Use **Back to employee record** from the item details to return. Finish any
 edits first. If you opened the employee through Search, you can then choose
 **Back to search results** to return to the same query.
+
+<!-- pagebreak -->
+
+## Update several employees at once
+
+In **Workforce HR → Employees**, open the directory and choose **Bulk update**.
+You need permission to edit personnel records. Shift changes also require
+attendance administration access.
+
+### 1. Select employees
+
+Start with the directory filters or search for a name, code, department or job
+title. Only active employees appear. Select up to 100 people. **Select page**
+checks the employees on the current page. Your selections carry over when you
+search again or change pages.
+
+Use **Selected only** to check the group. **Clear filters** keeps the selection.
+**Clear selection** removes everyone from the batch.
+
+### 2. Choose a change
+
+Select **Choose change** and pick one field. For a department or job title,
+type a value or choose **Use existing**. For **Reports to**, employment type or
+work location, choose an active option. A supervisor cannot report to someone
+in their own reporting chain.
+
+For a shift, choose the template and effective date. Check the hours and
+company time zone. An assignment cannot start before the employee joined.
+
+Enter a short reason and select **Review changes**.
+
+### 3. Review and apply
+
+Check the count, names, employee codes and old and new values. People who
+already have the chosen value are skipped. Use **Back** to correct the change
+or **Cancel** to leave before applying it.
+
+Select **Apply** to save the changes together. If a record has changed since
+the review, refresh and review again. If the connection drops before you see
+confirmation, choose **Retry same update**. This checks the original request
+without applying it twice. If you close the review, verify the records before
+starting another update.

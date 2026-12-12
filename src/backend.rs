@@ -1770,6 +1770,14 @@ impl CloudClient {
                 "Notification history saved, but refresh failed. Refresh before retrying.",
             );
         }
+        if let Action::Bulk(batch) = &action {
+            let response = self.request(Method::POST, "rpc/apply_employee_batch")?
+                .json(&json!({"p_batch":batch})).send()
+                .context("Save outcome unknown. Retry the same bulk update to confirm it.")?;
+            let saved: Uuid = decode(response)?;
+            ensure!(saved == batch.id, "Bulk receipt mismatch. Refresh and verify the records.");
+            return self.snapshot().context("Bulk update saved. Retry the same batch to reload the records.");
+        }
         if let Action::ImportEmployees(preview, reason) = &action {
             let fresh = self.snapshot()?;
             ensure!(
@@ -1985,7 +1993,7 @@ impl CloudClient {
             Action::LeaveCredit(_) => unreachable!("Credit posts return above"),
             Action::DatedLeave(_) => unreachable!("Dated leave posts return above"),
             Action::ApprovalDelegation(_) => unreachable!("Delegation writes return above"),
-            Action::ImportEmployees(_, _) => unreachable!("imports use their guarded transaction"),
+            Action::Bulk(_) | Action::ImportEmployees(_, _) => unreachable!("batch changes use their guarded transaction"),
             Action::Overtime(_) => unreachable!("Overtime actions return above"),
             Action::AttendanceRequest(_) => unreachable!("Attendance requests return above"),
             Action::SaveCalculationPolicy(_) | Action::ApplyCalculationPolicy(_) => {
@@ -2445,6 +2453,7 @@ pub enum Command {
 }
 
 pub struct Update {
+    pub bulk_id: Option<Uuid>,
     pub work_activity: Option<crate::work_activity::Context>,
     pub work_activity_clear: bool,
     pub work_activity_rejected: bool,
@@ -2541,6 +2550,10 @@ fn worker_in(
                 Err(mpsc::RecvTimeoutError::Timeout) if cloud.is_some() => Command::Refresh,
                 Err(mpsc::RecvTimeoutError::Timeout) => continue,
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            };
+            let bulk_id = match &command {
+                Command::Change(Action::Bulk(batch)) => Some(batch.id),
+                _ => None,
             };
             let refresh_services = services_loaded && matches!(&command, Command::Refresh);
             let services_requested = matches!(&command,Command::Services(_));
@@ -2926,12 +2939,15 @@ fn worker_in(
                         .context("Sign in to HRIS to access company records."),
                 },
                 Command::Change(action) => {
-                    message = if cloud.is_some() {
+                    message = if let Action::Bulk(batch) = &action {
+                        format!("Bulk update confirmed for {} employee(s).", batch.len())
+                    } else if cloud.is_some() {
                         "Saved to your company workspace."
+                        .into()
                     } else {
                         "Updated in the demo workspace."
-                    }
-                    .into();
+                        .into()
+                    };
                     match cloud.as_mut() {
                         Some(client) => client.execute(action, &current),
                         None => demo
@@ -3658,6 +3674,7 @@ fn worker_in(
             }
             if events
                 .send(Update {
+                    bulk_id: if result.is_ok() { bulk_id } else { None },
                     work_activity: work_activity_result,
                     work_activity_clear: work_activity_requested && result.is_err(),
                     work_activity_rejected: result.as_ref().err().is_some_and(|e|e.is::<crate::work_activity::Rejected>()),
@@ -3728,6 +3745,7 @@ fn worker_in(
                         .unwrap_or_else(|e| UpdateState::Failed(e.to_string()));
                     if events
                         .send(Update {
+                            bulk_id: None,
                             work_activity: None,
                             work_activity_clear: false,
                             work_activity_rejected: false,

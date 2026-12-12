@@ -467,6 +467,7 @@ pub enum Action {
     Hiring(crate::hiring::HiringAction),
     NotificationReads(crate::notifications::ReadAction),
     ImportEmployees(crate::imports::Preview, String),
+    Bulk(crate::bulk::Batch),
     Overtime(crate::overtime::OvertimeAction),
     AttendanceRequest(crate::requests::RequestAction),
     SaveCalculationPolicy(crate::calculations::PolicyDraft),
@@ -503,7 +504,7 @@ impl Default for DemoStore {
 }
 
 impl DemoStore {
-    fn validate_reporting(&self, employee: &Employee) -> Result<()> {
+    pub(crate) fn validate_reporting(&self, employee: &Employee) -> Result<()> {
         crate::employment::validate_assignments(&self.data, employee)?;
         if let Some(manager) = employee.reports_to {
             ensure!(
@@ -796,6 +797,7 @@ impl DemoStore {
                 self.data.notification_reads.company_id = self.data.company.id;
                 crate::notifications::apply_reads(&mut self.data, &action)?;
             }
+            Action::Bulk(batch) => batch.apply_demo(self)?,
             Action::ImportEmployees(preview, reason) => {
                 crate::imports::apply_demo(self, preview, reason)?
             }
