@@ -23,6 +23,7 @@ pub mod overtime;
 pub mod performance;
 pub mod recruiting;
 pub mod report_views;
+pub mod queue_views;
 pub mod reports;
 pub mod requests;
 pub mod shifts;

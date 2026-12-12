@@ -549,6 +549,7 @@ impl CloudClient {
             "The account response did not match your session. Sign in again."
         );
         let mut account = user.profile();
+        account.queue_views = self.account.queue_views.clone();
         if self.account.report_views_company.is_some() {
             account.report_views = self.account.report_views.clone();
             account.report_views_company = self.account.report_views_company;
@@ -706,6 +707,31 @@ impl CloudClient {
                 );
                 self.accept_report_preferences(company_id, row)?;
                 Ok("Your saved report views were updated.".into())
+            }
+            AccountAction::LoadQueueViews { company_id } => {
+                ensure!(self.product != Some(crate::desktop::Product::Payroll), "Queue filters belong in Workforce HR.");
+                let access = self.current_access()?;
+                ensure!(access.uses_desktop() && access.company_id == company_id, "Your current staff/company access changed.");
+                let row: crate::queue_views::Preferences = decode(self.account_request(Method::POST,
+                    "/rest/v1/rpc/get_queue_preferences")?.json(&json!({"p_company_id":company_id}))
+                    .send().context("Could not load saved queue filters. Retry when connected.")?)?;
+                row.validate(&self.current_access()?)?;
+                ensure!(row.company_id == company_id, "Saved filters returned another company.");
+                self.account.queue_views = Some(row);
+                Ok("Saved queue filters loaded.".into())
+            }
+            AccountAction::SaveQueueViews(request) => {
+                ensure!(self.product != Some(crate::desktop::Product::Payroll), "Queue filters belong in Workforce HR.");
+                let access = self.current_access()?;
+                request.validate(&access)?;
+                let row: crate::queue_views::Preferences = decode(self.account_request(Method::POST,
+                    "/rest/v1/rpc/save_queue_preferences")?.json(&json!({
+                        "p_company_id":request.source.company_id,"p_expected_revision":request.source.revision,
+                        "p_request_id":request.id,"p_views":request.views}))
+                    .send().context("The save could not be confirmed. Retry the same change, or reload your saved filters.")?)?;
+                request.accept(&row,&self.current_access()?)?;
+                self.account.queue_views = Some(row);
+                Ok("Your saved queue filters were updated.".into())
             }
             AccountAction::UploadPhoto(path) => {
                 let png = account::photo_from_file(&path)?;
@@ -3938,6 +3964,24 @@ mod staff_record_tests {
 
 fn execute_demo_account(profile: &mut AccountProfile, action: AccountAction) -> Result<String> {
     match action {
+        AccountAction::LoadQueueViews {company_id} => {
+            if profile.queue_views.as_ref().is_none_or(|p|p.company_id!=company_id) {
+                let mut a=Access::demo_admin(); a.company_id=company_id; a.user_id=crate::queue_views::DEMO_USER;
+                profile.queue_views=Some(crate::queue_views::Preferences::empty(&a));
+            }
+        }
+        AccountAction::SaveQueueViews(request) => {
+            let current=profile.queue_views.as_ref().context("Load saved filters first.")?;
+            let mut a=Access::demo_admin();a.company_id=current.company_id;a.user_id=crate::queue_views::DEMO_USER;
+            request.validate(&a)?;
+            if current.last_request_id==Some(request.id) { request.accept(current,&a)?; }
+            else {
+                ensure!(current.revision==request.source.revision,"Saved filters changed. Reload before saving.");
+                let next=crate::queue_views::Preferences {schema_version:1,company_id:a.company_id,user_id:a.user_id,
+                    revision:current.revision+1,last_request_id:Some(request.id),views:request.views.clone()};
+                request.accept(&next,&a)?;profile.queue_views=Some(next);
+            }
+        }
         AccountAction::SaveDetails(details) => {
             details.validate()?;
             profile.details = details.trimmed();
@@ -3981,3 +4025,5 @@ mod payroll_desktop_tests;
 
 #[cfg(test)]
 mod relations_tests;
+#[cfg(test)]
+mod queue_views_tests;

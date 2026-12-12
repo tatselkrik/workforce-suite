@@ -3,6 +3,7 @@ mod design;
 mod employee_finder;
 mod forms;
 mod overview_work;
+mod queue_views;
 mod leadership_view;
 mod benefits_view;
 mod services_view;
@@ -117,6 +118,7 @@ pub struct HrisApp {
     employee_record_origin: Option<employee_finder::RecordOrigin>,
     services_state: services_view::State,
     overview_work: overview_work::State,
+    queue_views_state: queue_views::State,
     relations_state: relations_view::State,
     benefits_state: benefits_view::State,
     leadership_state: leadership_view::State,
@@ -396,6 +398,7 @@ impl HrisApp {
             employee_view: EmployeeView::Directory,
             services_state: Default::default(),
             overview_work: Default::default(),
+            queue_views_state: Default::default(),
             work_state: Default::default(),
             review_visit: None,
             review_filter: design::ReviewFilter::default(),
@@ -1685,6 +1688,7 @@ impl HrisApp {
                 workspaces::reconcile(page, self.employee_view, &self.data, false).1;
         }
         if self.page != page {
+            if self.queue_views_state.editing() { return; }
             if self.my_work_has_draft() {
                 return;
             }
@@ -2537,7 +2541,8 @@ impl HrisApp {
     }
 
     fn has_unsaved_edits(&self) -> bool {
-        self.workspace_draft.as_ref().is_some_and(|d| d.changed())
+        self.queue_views_state.editing()
+            || self.workspace_draft.as_ref().is_some_and(|d| d.changed())
             || self.employee_form.is_some()
             || self.document_form.is_some()
             || self.employment_option_form.is_some()
@@ -3087,6 +3092,13 @@ impl HrisApp {
         self.attendance_photos(ui);
         employee_context_filter(ui, &self.data, &mut self.shift_state.roster_employee);
         let today = self.data.company.today();
+        let filters=self.shift_state.roster_search.saved(self.shift_state.roster_filter,self.attendance_date,today);
+        if let Some(filters)=self.saved_queue_filters(ui,filters) {
+            if let Some((status,date))=self.shift_state.roster_search.apply_saved(filters) {
+                self.shift_state.roster_filter=status;self.attendance_date=date;self.calendar_month=date.with_day(1).unwrap_or(date);
+                self.shift_state.roster_employee=None;self.shift_state.roster_pager=ListPager::default();
+            }
+        }
         ui.horizontal_wrapped(|ui| {
             ui.label("Attendance date");
             let response = ui.button(format!(
@@ -4683,6 +4695,7 @@ impl eframe::App for HrisApp {
         }
         self.reconcile_workspaces(&ctx);
         self.reconcile_review_visit();
+        self.queue_views_state.sync(&self.data,self.account.as_ref());
         self.employee_finder_shortcut(&ctx);
         if self.data.mode == Mode::SignedOut {
             egui::CentralPanel::default()

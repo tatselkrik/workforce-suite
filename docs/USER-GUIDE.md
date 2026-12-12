@@ -517,3 +517,38 @@ Use reasons, retained history, controlled cancellation and linked adjustments.
 Do not replace missing facts with invented dates or amounts. Keep sensitive
 exports in company-approved locations and close an app when finished. Biometric
 device connection controls are visible and disabled.
+
+<!-- pagebreak -->
+
+## Personal work shortcuts
+
+### Saved queue filters
+
+Use personal presets in **Daily attendance**, **Leave requests**, **Onboarding
+task follow-ups** and **Employee services**. Expand **Saved filters** in the queue.
+
+1. Set the queue's search, status and other filters.
+2. Enter a name, such as **My overdue services**. For attendance, choose whether
+   the preset follows the company day, yesterday or the selected date. For leave,
+   choose saved dates or a relative period.
+3. Select **Save as new filter**.
+4. To reuse it, choose the preset and select **Apply filter**. Applying restarts
+   the queue's pages and clears any single-employee focus.
+5. To revise it, change the filters or name and select **Update selected filter**.
+   **Remove filter** asks you to confirm removal of the preset only.
+
+Your presets belong to your account. Each company account can hold up to 20
+presets, with distinct names within a queue. Applying one changes the view;
+employee records, approvals, attendance and payroll remain unchanged. Results
+continue to follow your current role, team and assignments.
+
+**Company today**, **Yesterday**, **Last 7 days**, **Last 30 days**, **This month**,
+**Overdue** and **Due today** use current company dates when applied. A saved
+fixed date stays fixed. **No department** differs from **All departments**.
+
+If a save cannot be confirmed, use **Retry same change** or **Reload saved
+filters**. When a newer version exists, **Keep loaded version** retains it;
+review the current filters before saving again. Save or resolve an outstanding
+preset change before switching workspaces.
+
+Fictional source-build sessions keep presets only while the app is running.

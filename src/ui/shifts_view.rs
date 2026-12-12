@@ -69,6 +69,18 @@ pub(super) struct RosterSearch {
 }
 
 impl RosterSearch {
+    pub(super) fn saved(&self,status:RosterFilter,date:NaiveDate,today:NaiveDate)->crate::queue_views::Filters {
+        use crate::queue_views::{Day,DayBasis,Filters};
+        let basis=if date==today{DayBasis::Today}else if date==today-Duration::days(1){DayBasis::Yesterday}else{DayBasis::Fixed};
+        Filters::Attendance {query:self.query.clone(),department:self.department.clone(),
+            status:match status{RosterFilter::All=>"all",RosterFilter::Open=>"open",RosterFilter::Completed=>"completed",RosterFilter::Missing=>"missing",RosterFilter::OnLeave=>"on_leave"}.into(),
+            day:Day{basis,date:if basis==DayBasis::Fixed{Some(date)}else{None}}}
+    }
+    pub(super) fn apply_saved(&mut self,f:crate::queue_views::Filters)->Option<(RosterFilter,NaiveDate)> {
+        let crate::queue_views::Filters::Attendance{query,department,status,day}=f else{return None};
+        let status=match status.as_str(){"all"=>RosterFilter::All,"open"=>RosterFilter::Open,"completed"=>RosterFilter::Completed,"missing"=>RosterFilter::Missing,"on_leave"=>RosterFilter::OnLeave,_=>return None};
+        let date=day.date?;self.query=query;self.department=department;Some((status,date))
+    }
     pub(super) fn controls(&mut self, ui: &mut Ui, rows: &[crate::attendance::DailyRow]) -> bool {
         let departments = rows
             .iter()
