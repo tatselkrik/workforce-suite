@@ -219,6 +219,34 @@ impl HrisApp {
             && !self.update_confirmation
     }
 
+    fn search_disabled_reason(&self) -> &'static str {
+        if self.busy {
+            "Wait for the current request to finish."
+        } else if self.queue_views_state.editing() {
+            "Confirm or resolve the saved-filter change first."
+        } else if self.employee_form.is_some() {
+            "Close the employee record, or save or discard its edits first."
+        } else if self.hiring_state.editing() {
+            "Close the applicant record, or finish its edits first."
+        } else if self.correction_form.is_some() || self.request_state.editing() {
+            "Save or cancel the attendance correction first."
+        } else if self.leave_form.is_some() || self.leave_state.draft.is_some() {
+            "Submit or cancel the open leave request first."
+        } else if self.services_state.editing() {
+            "Save, resolve or discard the service-request draft first."
+        } else if self.has_unsaved_edits() {
+            "Save, resolve or discard the open draft before searching."
+        } else if self.correction_history.is_some() {
+            "Close attendance correction history first."
+        } else if self.session_confirmation.is_some() {
+            "Confirm or cancel the session action first."
+        } else if self.update_confirmation {
+            "Confirm or cancel the app update first."
+        } else {
+            "Search requires an active staff session in this workspace."
+        }
+    }
+
     fn employee_in_finder_scope(&self, id: Uuid) -> bool {
         self.employee_finder_available()
             && search_index::permitted(&self.data, Target::Employee(id))
@@ -268,7 +296,7 @@ impl HrisApp {
                     egui::Button::new(RichText::new("Search").size(12.0)),
                 )
                 .on_hover_text("Ctrl+K")
-                .on_disabled_hover_text("Finish the open edit or action first.")
+                .on_disabled_hover_text(self.search_disabled_reason())
                 .clicked()
         {
             self.open_employee_finder();

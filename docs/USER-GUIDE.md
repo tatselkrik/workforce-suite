@@ -569,3 +569,30 @@ Results use loaded records and current permissions. Refresh the workspace for
 newly saved records. Managers see only their permitted employee records; applicant
 search requires Recruiting access and an enabled Hiring workspace. Account or
 permission changes clear the previous search. Search never grants additional access.
+
+<!-- pagebreak -->
+
+## Understand unavailable actions
+
+A dimmed action keeps its existing prerequisite. Hover over it for help. Where
+the next step needs more context, a short explanation appears beside the action.
+An explanation does not change your role or bypass an approval.
+
+| Action | What to check |
+| --- | --- |
+| Search | Finish the current request, close the open record, or resolve the specific draft or confirmation named in its tooltip. |
+| Attendance sections | The message under the section buttons identifies the shift, break, calculation, correction, overtime or daily-report edit to finish first. |
+| Check out now | End an open break first. Check-out still records the current server time; use the correction workflow for a missed past punch. |
+| Prepare offer | Review an existing active offer, restore an archived application, or reopen a closed application. An already-hired applicant uses the existing onboarding checklist. |
+| Save applicant changes | Edit an application field first. A save reason alone does not change the application. When details change, resolve the displayed validation before saving. |
+
+### Return from an applicant to search
+
+Select **Back to search results**. If application details or reasons have changed,
+the app asks before discarding them. **Keep editing** retains the draft.
+**Discard changes** returns to the same search query only after your confirmation.
+
+Finish an open interview, attachment, offer or onboarding draft before using this
+shortcut. While an application save is pending, the record cannot be closed or
+discarded. **All applicants** continues to return to the applicant
+list when that is the destination you choose.

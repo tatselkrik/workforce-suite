@@ -17,8 +17,12 @@ narrow a long list. Press **Enter** to open a sole match, or **Escape** to close
 Private contact fields and confidential case text are not part of this search.
 
 Search is unavailable while an edit, pending save or protected confirmation is
-open. Employee and applicant records opened from search provide **Back to search
-results**, preserving the query after changes are saved or discarded. An account,
+open. Its disabled tooltip names the current prerequisite. Employee and applicant
+records opened from search provide **Back to search results**. For edited applicant
+details, this asks before discarding; **Keep editing** retains the draft, and a
+confirmed **Discard changes** returns to the same query. Finish any nested
+interview, file, offer or onboarding draft first. A pending application save blocks
+closing and discard. An account,
 role, team or optional-workspace change clears the old query and rechecks scope.
 Selection is authorized again against the current snapshot; a stale result does
 not create authority to open a missing or restricted record.

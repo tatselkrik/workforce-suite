@@ -264,13 +264,13 @@ impl HrisApp {
             }
             return;
         };
-        if record.checked_out_at.is_none() && self.data.access.can_record(record.employee_id)
-            && ui
-                .add_enabled(self.data.breaks.open(record.id).is_none(), egui::Button::new("Check out now"))
-                .on_hover_text("End an open break first. Records the current server time. Use Correct for a missed past check-out.")
-                .clicked()
-        {
-            self.send(Command::Change(Action::CheckOut(record.id)));
+        if record.checked_out_at.is_none() && self.data.access.can_record(record.employee_id) {
+            let break_open=self.data.breaks.open(record.id).is_some();
+            let label=if break_open {"Check out now\nEnd break first"} else {"Check out now"};
+            if ui.add_enabled(!break_open,egui::Button::new(label))
+                .on_hover_text("Records the current server time. Use Correct for a missed past check-out.")
+                .on_disabled_hover_text(if self.busy {"Wait for the current request to finish."} else {"End the open break before checking out."}).clicked()
+            { self.send(Command::Change(Action::CheckOut(record.id))); }
         }
         if personnel {
             if ui.button("Correct").clicked() {
@@ -360,12 +360,20 @@ impl HrisApp {
             && !self.request_state.editing()
             && !self.overtime_state.editing()
             && !self.work_state.editing();
+        let switch_hint = if self.busy { "Wait for the current request to finish before switching attendance sections." }
+            else if self.shift_state.template.is_some() { "Save or cancel the shift-template draft before switching attendance sections." }
+            else if self.shift_state.assignment.is_some() { "Save or cancel the shift assignment before switching attendance sections." }
+            else if self.break_state.form.is_some() || self.break_state.void_target.is_some() { "Finish or cancel the break change before switching attendance sections." }
+            else if self.calculation_state.editing() { "Finish or cancel the time-calculation edit before switching attendance sections." }
+            else if self.request_state.editing() { "Save, resolve or cancel the attendance-correction request before switching sections." }
+            else if self.overtime_state.editing() { "Save, resolve or cancel the overtime request before switching sections." }
+            else { "Save, resolve or cancel the open task or daily-report draft before switching sections." };
         ui.horizontal_wrapped(|ui| {
             for &(label, tabs) in ATTENDANCE_GROUPS {
                 let selected = tabs.iter().any(|(tab, _)| *tab == self.shift_state.tab);
                 let button = egui::Button::selectable(selected, label)
                     .wrap_mode(egui::TextWrapMode::Extend);
-                if ui.add_enabled(can_switch, button).clicked() {
+                if ui.add_enabled(can_switch, button).on_disabled_hover_text(switch_hint).clicked() {
                     self.shift_state.tab = tabs[0].0;
                     if self.shift_state.tab == Tab::DailyWork {
                         self.work_state.show_reports();
@@ -380,12 +388,13 @@ impl HrisApp {
                 for &(tab, label) in *tabs {
                     let button = egui::Button::selectable(self.shift_state.tab == tab, label)
                         .wrap_mode(egui::TextWrapMode::Extend);
-                    if ui.add_enabled(can_switch, button).clicked() {
+                    if ui.add_enabled(can_switch, button).on_disabled_hover_text(switch_hint).clicked() {
                         self.shift_state.tab = tab;
                     }
                 }
             });
         }
+        if !can_switch { forms::hint(ui,switch_hint); }
         ui.add_space(10.0);
         if matches!(self.shift_state.tab, Tab::Daily | Tab::DailyWork)
             && self.attendance_date > self.data.company.today()

@@ -48,13 +48,34 @@ pub(super) struct State {
     pub next: Option<Stage>,
     pub reason: String,
     pub closing: bool,
+    close_to_search: bool,
 }
 impl State {
+    fn request_close(&mut self, to_search:bool, dirty:bool) -> bool {
+        if self.pending.is_some() { return false; }
+        self.close_to_search=to_search;
+        self.closing=dirty;
+        !dirty
+    }
+    fn keep_editing(&mut self) {
+        self.closing=false;
+        self.close_to_search=false;
+    }
+    fn close_record(&mut self) -> Option<bool> {
+        if self.pending.is_some() { return None; }
+        let search=self.close_to_search;
+        self.form=None;
+        self.keep_editing();
+        self.reason.clear();
+        self.next=None;
+        Some(search)
+    }
     pub(super) fn add(&mut self, today: NaiveDate) {
         self.form=Some(Editor { draft:ApplicantDraft::new(today),original:None,
             reason:"Application recorded".into() });
         self.tab=Tab::Details;
         self.closing=false;
+        self.close_to_search=false;
         self.next=None;
         self.reason.clear();
     }
@@ -70,6 +91,7 @@ impl State {
         self.next = None;
         self.reason.clear();
         self.closing = false;
+        self.close_to_search=false;
     }
     // Only a matching saved record may replace a draft. Failed/stale responses retain it.
     pub fn accept(&mut self, data: &Snapshot) -> bool {
@@ -412,7 +434,6 @@ impl HrisApp {
             return;
         };
         let mut close = false;
-        let mut return_to_search = false;
         let mut action = None;
         let current = e
             .draft
@@ -429,23 +450,20 @@ impl HrisApp {
             ui.horizontal_wrapped(|ui| {
                 if self.applicant_search_origin.is_some() {
                     let ready=!self.busy && self.hiring_state.pending.is_none()
-                        && !e.changed() && e.reason.trim().is_empty()
-                        && self.hiring_state.reason.trim().is_empty()
                         && !self.recruiting_state.editing() && !self.onboarding_state.editing();
+                    let blocker=if self.busy || self.hiring_state.pending.is_some() { "Wait for or resolve the applicant save first." }
+                        else if self.recruiting_state.editing() { "Finish or cancel the interview or attachment draft first." }
+                        else { "Finish or cancel the offer or onboarding draft first." };
                     if ui.add_enabled(ready,egui::Button::new("Back to search results"))
-                        .on_disabled_hover_text("Save or discard the open changes first.").clicked()
-                    {close=true;return_to_search=true;}
+                        .on_disabled_hover_text(blocker).clicked()
+                    { close=self.hiring_state.request_close(true,e.changed() || !e.reason.trim().is_empty() || !self.hiring_state.reason.trim().is_empty()); }
                 }
                 if ui.button("< All applicants").clicked() {
-                    if e.changed()
+                    let dirty=e.changed() || !e.reason.trim().is_empty()
                         || !self.hiring_state.reason.is_empty()
                         || self.recruiting_state.editing()
-                        || self.onboarding_state.editing()
-                    {
-                        self.hiring_state.closing = true;
-                    } else {
-                        close = true;
-                    }
+                        || self.onboarding_state.editing();
+                    close=self.hiring_state.request_close(false,dirty);
                 }
                 ui.label(
                     RichText::new(if e.original.is_none() {
@@ -475,10 +493,11 @@ impl HrisApp {
                 });
             }
             if self.hiring_state.closing {
-                ui.label("Discard unsaved changes and return to the applicant list?");
+                ui.label(if self.hiring_state.close_to_search { "Discard unsaved changes and return to search results?" }
+                    else { "Discard unsaved changes and return to the applicant list?" });
                 ui.horizontal(|ui| {
                     if ui.button("Keep editing").clicked() {
-                        self.hiring_state.closing = false;
+                        self.hiring_state.keep_editing();
                     }
                     if ui.button("Discard changes").clicked() {
                         close = true;
@@ -578,12 +597,14 @@ impl HrisApp {
                     );
                     let candidate = e.action();
                     let validation = candidate.payload(&self.data);
-                    if let Err(err) = &validation {
+                    let changed=e.original.is_none() || e.changed();
+                    if !changed { forms::hint(ui,"No changes to save. Edit an application field first."); }
+                    else if let Err(err) = &validation {
                         ui.label(RichText::new(err.to_string()).small().color(muted(ui)));
                     }
                     if ui
                         .add_enabled(
-                            validation.is_ok() && (e.original.is_none() || e.changed()),
+                            validation.is_ok() && changed,
                             egui::Button::new(
                                 RichText::new(if e.original.is_some() {
                                     "Save changes"
@@ -688,14 +709,15 @@ impl HrisApp {
             }
         }
         if close {
-            self.recruiting_state = Default::default();
-            self.onboarding_state = Default::default();
-            self.hiring_state.form = None;
-            self.hiring_state.closing = false;
-            self.hiring_state.reason.clear();
-            self.hiring_state.next = None;
-            if return_to_search { self.return_to_applicant_search(); }
-            else {self.applicant_search_origin=None;}
+            if let Some(return_to_search)=self.hiring_state.close_record() {
+                self.recruiting_state=Default::default();
+                self.onboarding_state=Default::default();
+                if return_to_search { self.return_to_applicant_search(); }
+                else {self.applicant_search_origin=None;}
+            } else {
+                self.hiring_state.form=Some(e);
+                self.notice=Some(("Resolve the pending applicant save before closing this record.".into(),false));
+            }
         } else {
             self.hiring_state.form = Some(e);
         }
@@ -832,6 +854,37 @@ impl HrisApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn returning_to_search_requires_explicit_discard_and_keep_editing_preserves_the_draft() {
+        let mut state=State::default();
+        state.add(NaiveDate::from_ymd_opt(2026,12,12).unwrap());
+        state.form.as_mut().unwrap().draft.full_name="Fictional edited applicant".into();
+        let draft=state.form.as_ref().unwrap().draft.clone();
+        assert!(!state.request_close(true,true));
+        assert!(state.closing && state.close_to_search);
+        assert_eq!(state.form.as_ref().unwrap().draft,draft);
+        state.keep_editing();
+        assert!(!state.closing && !state.close_to_search);
+        assert_eq!(state.form.as_ref().unwrap().draft,draft);
+        assert!(!state.request_close(true,true));
+        assert_eq!(state.close_record(),Some(true));
+        assert!(state.form.is_none() && !state.closing && !state.close_to_search);
+    }
+
+    #[test]
+    fn an_unresolved_applicant_save_cannot_be_closed_or_discarded() {
+        let mut state=State::default();
+        state.add(NaiveDate::from_ymd_opt(2026,12,12).unwrap());
+        state.form.as_mut().unwrap().draft.full_name="Fictional pending applicant".into();
+        let draft=state.form.as_ref().unwrap().draft.clone();
+        state.pending=Some(state.form.as_ref().unwrap().action());
+        assert!(!state.request_close(true,true));
+        assert!(!state.closing);
+        assert_eq!(state.close_record(),None);
+        assert_eq!(state.form.as_ref().unwrap().draft,draft);
+        assert!(state.pending.is_some());
+    }
     #[test]
     fn only_matching_save_replaces_the_applicant_draft() {
         let mut data = DemoStore::new().data;

@@ -21,6 +21,10 @@ pub(super) fn error(ui: &mut Ui, message: impl Into<String>) {
     );
 }
 
+pub(super) fn hint(ui: &mut Ui, message: impl Into<String>) {
+    ui.add(egui::Label::new(RichText::new(message.into()).small().color(muted(ui))).wrap());
+}
+
 pub(super) fn required_text(ui: &mut Ui, label: &str, value: &mut String, hint: &str) {
     field(
         ui,

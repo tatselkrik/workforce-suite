@@ -290,9 +290,19 @@ impl HrisApp {
                     .any(|a| a.id == applicant && !a.archived && !a.stage.terminal());
             if ui
                 .add_enabled(available, egui::Button::new("Prepare offer"))
+                .on_disabled_hover_text(if self.busy {"Wait for the current request to finish."} else {"Review the prerequisite shown below before preparing another offer."})
                 .clicked()
             {
                 self.onboarding_state.offer_form = Some(OfferDraft::new(&self.data, applicant));
+            }
+            if !available {
+                let applicant_record=self.data.hiring.records.iter().find(|a|a.id==applicant);
+                let why=if converted.is_some() { "This applicant is already hired. Open the existing onboarding checklist below." }
+                    else if offers.iter().any(|r|r.status.active()) { "An active offer already exists. Review or resolve it before preparing another." }
+                    else if applicant_record.is_some_and(|a|a.archived) { "Restore the archived application before preparing an offer." }
+                    else if applicant_record.is_some_and(|a|a.stage.terminal()) { "Reopen the closed application before preparing an offer." }
+                    else { "Refresh and open the current application before preparing an offer." };
+                forms::hint(ui,why);
             }
             if let Some(c) = &converted {
                 ui.label(format!(
