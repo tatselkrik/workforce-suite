@@ -30,6 +30,17 @@ fn open_task(task: &onboarding::Task) -> bool {
 }
 
 impl TaskFilters {
+    fn saved(&self)->crate::queue_views::Filters {
+        crate::queue_views::Filters::Onboarding{query:self.query.clone(),status:match self.status{
+            TaskStatus::Open=>"open",TaskStatus::Overdue=>"overdue",TaskStatus::DueToday=>"today",TaskStatus::All=>"all"}.into(),
+            assignee:match self.assignee{TaskAssignee::Anyone=>"any",TaskAssignee::Unassigned=>"unassigned",TaskAssignee::Me=>"mine"}.into()}
+    }
+    fn apply_saved(&mut self,f:crate::queue_views::Filters) {
+        if let crate::queue_views::Filters::Onboarding{query,status,assignee}=f {
+            self.query=query;self.status=match status.as_str(){"overdue"=>TaskStatus::Overdue,"today"=>TaskStatus::DueToday,"all"=>TaskStatus::All,_=>TaskStatus::Open};
+            self.assignee=match assignee.as_str(){"mine"=>TaskAssignee::Me,"unassigned"=>TaskAssignee::Unassigned,_=>TaskAssignee::Anyone};
+        }
+    }
     fn rows<'a>(&self, data: &'a Snapshot, today: NaiveDate) -> Vec<&'a onboarding::Task> {
         let query = self.query.trim().to_lowercase();
         let mut rows = data
@@ -746,6 +757,9 @@ impl HrisApp {
         }
     }
     fn onboarding_tasks(&mut self, ui: &mut Ui, hr: bool) {
+        if let Some(filters)=self.saved_queue_filters(ui,self.onboarding_state.task_filters.saved()) {
+            self.onboarding_state.task_filters.apply_saved(filters);
+        }
         card(ui, |ui| {
             if !hr {
                 ui.label(RichText::new("Your onboarding tasks").strong().size(20.0));

@@ -33,6 +33,21 @@ pub(super) struct RequestFilters {
 }
 
 impl RequestFilters {
+    fn saved(&self)->crate::queue_views::Filters {
+        crate::queue_views::Filters::Leave{query:self.query.clone(),status:match self.status{
+            RequestFilter::All=>"all",RequestFilter::NeedsMyReview=>"needs_my_review",
+            RequestFilter::Status(LeaveStatus::Pending)=>"pending",RequestFilter::Status(LeaveStatus::Approved)=>"approved",
+            RequestFilter::Status(LeaveStatus::Rejected)=>"rejected",RequestFilter::Status(LeaveStatus::Cancelled)=>"cancelled",
+        }.into(),from:self.from,through:self.through,period:crate::report_views::Period::Fixed}
+    }
+    fn apply_saved(&mut self,f:crate::queue_views::Filters) {
+        if let crate::queue_views::Filters::Leave{query,status,from,through,..}=f {
+            self.status=match status.as_str(){"needs_my_review"=>RequestFilter::NeedsMyReview,"pending"=>RequestFilter::Status(LeaveStatus::Pending),
+                "approved"=>RequestFilter::Status(LeaveStatus::Approved),"rejected"=>RequestFilter::Status(LeaveStatus::Rejected),
+                "cancelled"=>RequestFilter::Status(LeaveStatus::Cancelled),_=>RequestFilter::All};
+            self.query=query;self.from=from;self.through=through;self.from_month=None;self.through_month=None;
+        }
+    }
     fn valid_dates(&self) -> bool {
         self.from.zip(self.through).is_none_or(|(from, through)| from <= through)
     }
@@ -268,6 +283,9 @@ impl HrisApp {
         if let Some(id) = self.leave_state.detail {
             self.leave_detail(ui, id);
             return;
+        }
+        if let Some(filters)=self.saved_queue_filters(ui,self.leave_state.filters.saved()) {
+            self.leave_state.filters.apply_saved(filters);self.leave_state.employee=None;
         }
         employee_context_filter(ui, &self.data, &mut self.leave_state.employee);
         ui.horizontal_wrapped(|ui| {

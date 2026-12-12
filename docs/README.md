@@ -4,6 +4,8 @@ Guides for Workforce HR, Workforce Payroll and Workforce Employee for Android.
 
 ## User guide
 
+[Saved queue filters](QUEUE-FILTERS.md) covers personal presets for daily HR queues.
+
 The user guide covers sign-in, employee records, hiring, time and leave,
 Development, employee support, payroll and everyday Android use.
 

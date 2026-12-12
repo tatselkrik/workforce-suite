@@ -150,6 +150,22 @@ pub(super) struct State {
     error: Option<String>,
 }
 impl State {
+    fn saved(&self)->Option<crate::queue_views::Filters> {
+        if self.form.is_some() || self.selected.is_some(){return None;}
+        Some(crate::queue_views::Filters::Services{query:self.search.clone(),status:match self.status_filter{
+            QueueStatus::All=>"all",QueueStatus::Active=>"active",QueueStatus::Overdue=>"overdue",QueueStatus::DueToday=>"today",
+            QueueStatus::Status(Status::Submitted)=>"submitted",QueueStatus::Status(Status::InProgress)=>"in_progress",
+            QueueStatus::Status(Status::WaitingOnEmployee)=>"waiting_on_employee",QueueStatus::Status(Status::Completed)=>"completed",QueueStatus::Status(Status::Cancelled)=>"cancelled"}.into(),
+            assignee:match self.handler_filter{HandlerFilter::Any=>"any",HandlerFilter::Mine=>"mine",HandlerFilter::Unassigned=>"unassigned"}.into()})
+    }
+    fn apply_saved(&mut self,f:crate::queue_views::Filters) {
+        if let crate::queue_views::Filters::Services{query,status,assignee}=f {
+            self.search=query;self.status_filter=match status.as_str(){"active"=>QueueStatus::Active,"overdue"=>QueueStatus::Overdue,"today"=>QueueStatus::DueToday,
+                "submitted"=>QueueStatus::Status(Status::Submitted),"in_progress"=>QueueStatus::Status(Status::InProgress),"waiting_on_employee"=>QueueStatus::Status(Status::WaitingOnEmployee),
+                "completed"=>QueueStatus::Status(Status::Completed),"cancelled"=>QueueStatus::Status(Status::Cancelled),_=>QueueStatus::All};
+            self.handler_filter=match assignee.as_str(){"mine"=>HandlerFilter::Mine,"unassigned"=>HandlerFilter::Unassigned,_=>HandlerFilter::Any};
+        }
+    }
     pub fn editing(&self) -> bool {
         self.form.is_some()
     }
@@ -683,6 +699,9 @@ impl HrisApp {
         if self.data.mode != Mode::Demo && !services::admitted(&self.data.access, Audience::Staff) {
             self.services_state = State::default();
             return;
+        }
+        if let Some(current)=self.services_state.saved() {
+            if let Some(filters)=self.saved_queue_filters(ui,current) {self.services_state.apply_saved(filters);}
         }
         let mut state = std::mem::take(&mut self.services_state);
         let op = state.show(ui, &self.data, self.busy);

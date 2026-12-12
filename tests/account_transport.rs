@@ -1022,6 +1022,59 @@ fn user(company: &Company) -> Value {
 fn token(user: Value, bearer: &str) -> Value {
     json!({"access_token":bearer,"refresh_token":"synthetic-refresh","expires_at":4102444800i64,"user":user})
 }
+#[test]
+fn queue_preferences_retry_the_exact_own_change_without_auth_metadata_writes() {
+    use hris_desktop::{access::Access,queue_views::{Filters,Preferences,Request as Save,View}};
+    let company=Company{owner_id:uuid::Uuid::from_u128(8811),..Company::default()};let access=Access{company_id:company.id,user_id:company.owner_id,role:Role::Administrator,..Default::default()};
+    let source=Preferences::empty(&access);
+    let view=View{id:uuid::Uuid::new_v4(),company_id:company.id,name:"My overdue services".into(),
+        filters:Filters::Services{query:"Fictional".into(),status:"overdue".into(),assignee:"mine".into()}};
+    let save=Save::new(&source,vec![view],&access).unwrap();
+    let next=Preferences{revision:1,last_request_id:Some(save.id),views:save.views.clone(),..source.clone()};
+    let mut replies=baseline(&company);
+    let permission=||reply("POST /rest/v1/rpc/my_hris_access ",200,json!({"company_id":company.id,"user_id":company.owner_id,"role":"administrator","employee_id":null,"direct_reports":[]}));
+    replies.extend([permission(),reply("POST /rest/v1/rpc/get_queue_preferences ",200,json!(source)),permission(),
+        permission(),reply("POST /rest/v1/rpc/save_queue_preferences ",200,json!(next)),permission(),
+        permission(),reply("POST /rest/v1/rpc/save_queue_preferences ",200,json!(next)),permission()]);
+    let(config,server,requests)=fixture(replies);let mut client=connect(config);
+    client.execute_account(AccountAction::LoadQueueViews{company_id:company.id}).unwrap();
+    client.execute_account(AccountAction::SaveQueueViews(save.clone())).unwrap();
+    client.execute_account(AccountAction::SaveQueueViews(save.clone())).unwrap();
+    assert_eq!(client.account().queue_views.as_ref(),Some(&next));
+    drop(client);server.join().unwrap();let requests=requests.lock().unwrap();
+    let posts=requests.iter().filter(|r|r.line.starts_with("POST /rest/v1/rpc/save_queue_preferences ")).collect::<Vec<_>>();
+    assert_eq!(posts.len(),2);assert_eq!(posts[0].body,posts[1].body);
+    assert_eq!(posts[0].json()["p_request_id"],json!(save.id));
+    assert_eq!(posts[0].json()["p_expected_revision"],0);
+    assert!(requests.iter().all(|r|!r.line.starts_with("PUT /auth/")&&!r.line.contains("/queue_preferences?")));
+}
+
+#[test]
+fn foreign_queue_preferences_are_never_cached_or_reported_as_loaded() {
+    use hris_desktop::{access::Access,queue_views::Preferences};
+    let company=Company{owner_id:uuid::Uuid::from_u128(8811),..Company::default()};let access=Access{company_id:company.id,user_id:company.owner_id,role:Role::Administrator,..Default::default()};
+    let mut foreign=Preferences::empty(&access);foreign.user_id=uuid::Uuid::new_v4();
+    let mut replies=baseline(&company);
+    let permission=||reply("POST /rest/v1/rpc/my_hris_access ",200,json!({"company_id":company.id,"user_id":company.owner_id,"role":"administrator","employee_id":null,"direct_reports":[]}));
+    replies.extend([permission(),reply("POST /rest/v1/rpc/get_queue_preferences ",200,json!(foreign)),permission()]);
+    let(config,server,_)=fixture(replies);let mut client=connect(config);
+    assert!(client.execute_account(AccountAction::LoadQueueViews{company_id:company.id}).is_err());
+    assert!(client.account().queue_views.is_none());drop(client);server.join().unwrap();
+}
+
+#[test]
+fn queue_preferences_recheck_current_access_after_the_protected_response() {
+    use hris_desktop::{access::Access,queue_views::Preferences};
+    let company=Company{owner_id:uuid::Uuid::from_u128(8811),..Company::default()};let access=Access{company_id:company.id,user_id:company.owner_id,role:Role::Administrator,..Default::default()};
+    let mut replies=baseline(&company);
+    replies.extend([reply("POST /rest/v1/rpc/my_hris_access ",200,json!({"company_id":company.id,"user_id":company.owner_id,"role":"administrator","employee_id":null,"direct_reports":[]})),
+        reply("POST /rest/v1/rpc/get_queue_preferences ",200,json!(Preferences::empty(&access))),
+        reply("POST /rest/v1/rpc/my_hris_access ",403,json!({"message":"Synthetic membership disabled"}))]);
+    let(config,server,_)=fixture(replies);let mut client=connect(config);
+    assert!(client.execute_account(AccountAction::LoadQueueViews{company_id:company.id}).is_err());
+    assert!(client.account().queue_views.is_none());drop(client);server.join().unwrap();
+}
+
 fn baseline(company: &Company) -> Vec<Reply> {
     vec![
         reply(
