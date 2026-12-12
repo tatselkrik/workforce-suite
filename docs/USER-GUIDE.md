@@ -596,3 +596,39 @@ Finish an open interview, attachment, offer or onboarding draft before using thi
 shortcut. While an application save is pending, the record cannot be closed or
 discarded. **All applicants** continues to return to the applicant
 list when that is the destination you choose.
+
+<!-- pagebreak -->
+
+## Review an employee at a glance
+
+Open **Employees**, choose a saved record and select **Employment**. You can
+also find the employee with **Ctrl+K**. The **At a glance** section shows only
+items you can access. Save or close any open edits before following a link.
+
+### Check documents
+
+Select **Documents** to open the employee’s 201 files. The filed count excludes
+archived files and discarded uploads. Incomplete uploads appear separately.
+Only staff with document access see this summary.
+
+A file with both an expiry date and a contract end counts once, using the earlier
+date. **Past date** means before today. **Within 30 days** includes today and
+the next 30 days, using the company calendar.
+
+### Open a task or service request
+
+Choose **Onboarding** or **Requests** when the count is above zero. Pick an item
+from the list to open its details. The earliest deadlines come first, followed
+by items without a due date. Overdue counts exclude items due today.
+
+| Summary | What it includes |
+| --- | --- |
+| Onboarding | Open tasks for this employee on open checklists. The Hiring workspace must be enabled. Managers see tasks assigned to them. |
+| Requests | Active service requests for this employee, including those waiting on the employee. A reporting relationship alone does not grant access to a service request. |
+
+If **Load requests** appears, the count is unknown. Select it to retrieve the
+requests you can access. Choose **Refresh requests** to check for changes.
+
+Use **Back to employee record** from the item details to return. Finish any
+edits first. If you opened the employee through Search, you can then choose
+**Back to search results** to return to the same query.

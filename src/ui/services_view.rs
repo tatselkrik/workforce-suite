@@ -238,6 +238,19 @@ impl State {
         false
     }
     pub(super) fn showing(&self, id: Uuid) -> bool { self.selected == Some(id) }
+    pub(super) fn open_for_employee(&mut self, data: &Snapshot, employee: Uuid, id: Uuid) -> bool {
+        if self.editing() || !self.overview_context(data).is_some_and(|c| {
+            c.ticket(id).is_ok_and(|t| t.employee_id == employee
+                && t.status.active() && c.visible(t, &data.access))
+        }) {
+            return false;
+        }
+        self.selected = Some(id);
+        true
+    }
+    pub(super) fn close_detail(&mut self) {
+        self.selected = None;
+    }
     fn show(&mut self, ui: &mut Ui, data: &Snapshot, busy: bool) -> Option<Operation> {
         ui.label(RichText::new("HR coordinates the queue. Other staff see their own requests and work assigned specifically to them. All replies are shared with the requester.").color(muted(ui)).small());
         let mut output = None;

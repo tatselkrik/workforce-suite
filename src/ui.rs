@@ -1,6 +1,7 @@
 mod work_activity_view;
 mod design;
 mod employee_finder;
+mod employee_summary;
 mod search_index;
 mod forms;
 mod overview_work;
@@ -118,6 +119,7 @@ pub struct HrisApp {
     employee_finder: Option<employee_finder::State>,
     applicant_search_origin: Option<employee_finder::State>,
     employee_record_origin: Option<employee_finder::RecordOrigin>,
+    employee_visit: Option<employee_summary::Visit>,
     services_state: services_view::State,
     overview_work: overview_work::State,
     queue_views_state: queue_views::State,
@@ -407,6 +409,7 @@ impl HrisApp {
             employee_finder: None,
             applicant_search_origin: None,
             employee_record_origin: None,
+            employee_visit: None,
             relations_state: Default::default(),
             benefits_state: Default::default(),
             organization: organization_view::State::default(),
@@ -1205,6 +1208,7 @@ impl HrisApp {
                         self.leave_state.saving_revision = None;
                     }
                     if self.data.access != data.access || self.data.mode != data.mode {
+                        self.employee_visit = None;
                         self.employee_finder = None;
                         self.applicant_search_origin = None;
                         self.employee_record_origin = None;
@@ -1449,6 +1453,7 @@ impl HrisApp {
                         && career_saved
                         && payroll_saved;
                     if self.data.workspaces.enabled != data.workspaces.enabled {
+                        self.employee_visit = None;
                         self.sidebar_last_page = None;
                     }
                     self.data = data;
@@ -1700,6 +1705,7 @@ impl HrisApp {
             if self.review_queue_has_draft() {
                 return;
             }
+            self.employee_visit = None;
             self.close_review_visit(ctx);
             self.clear_profile_secrets(ctx);
             self.session_confirmation = None;
@@ -1734,6 +1740,7 @@ impl HrisApp {
     }
 
     fn open_employee(&mut self, id: Uuid) {
+        self.employee_visit = None;
         self.employee_record_origin = None;
         self.document_form = None;
         self.document_search.clear();
@@ -1857,6 +1864,7 @@ impl HrisApp {
         let mut close = false;
         let mut save = false;
         let mut shortcut = None;
+        let mut follow_up = None;
         let from_overlay = self.employee_record_origin.is_some();
         let from_search = matches!(self.employee_record_origin, Some(employee_finder::RecordOrigin::Search(_)));
         let mut return_to_workspace = false;
@@ -1980,13 +1988,17 @@ impl HrisApp {
                 _ => None,
             };
             let scroll = egui::ScrollArea::vertical()
-                .id_salt(("employee_record_body", draft.id, focused_document))
+                .id_salt(("employee_record_body", draft.id, self.contacts_section as u8, focused_document))
                 .max_height(body_height);
             #[cfg(feature = "qa-screenshot")]
             let scroll = scroll
                 .animated(false)
                 .stick_to_bottom(std::env::var("HRIS_PREVIEW_SCROLL").as_deref() == Ok("bottom"));
             scroll.show(ui,|ui| {
+                if self.contacts_section == ContactSection::Employment && let Some(id) = draft.id {
+                    let ready = self.employee_shortcuts_ready(&draft, &contacts, access.is_some());
+                    follow_up = self.employee_summary(ui, id, ready);
+                }
                 ui.add_enabled_ui(editable && !self.busy,|ui|match self.contacts_section {
                     ContactSection::Employment=>{
                         employment_fields(ui,&mut draft,&self.data);
@@ -2065,6 +2077,12 @@ impl HrisApp {
         let back_from_overlay = (return_to_workspace || return_to_results)
             && self.employee_shortcuts_ready(&draft, &contacts, access.is_some());
         close |= back_from_overlay;
+        if let (Some(id), Some(target)) = (draft.id, follow_up)
+            && self.employee_shortcuts_ready(&draft, &contacts, access.is_some())
+            && !save && !close
+        {
+            close = self.open_employee_follow_up(id, target, ui.ctx());
+        }
         if let Some((id, page)) = shortcut {
             if self.employee_shortcuts_ready(&draft, &contacts, access.is_some()) {
                 self.open_employee_workspace(id, page, ui.ctx());
@@ -4762,6 +4780,9 @@ impl eframe::App for HrisApp {
                         return;
                     }
                     if ui.add_enabled_ui(!form_open, |ui| self.my_work_navigation(ui)).inner {
+                        return;
+                    }
+                    if ui.add_enabled_ui(!form_open, |ui| self.employee_return(ui)).inner {
                         return;
                     }
                     let scroll_id = ("main_scroll", self.page as u8);
