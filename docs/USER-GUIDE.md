@@ -57,7 +57,7 @@ retains your filter.
 
 ### Open or update an employee
 
-1. In Workforce HR, use **Find employee** or press **Ctrl+K**. Search by name or employee code.
+1. In Workforce HR, select **Search** or press **Ctrl+K**. Search by name, employee code or job title.
 2. Select a result, or press **Enter** when one result matches. You can also open the record from **Employees**.
 3. Review **Employment**, contact details and emergency contact information. Record department, job title, joining date, employment type, location and **Reports to** where known.
 4. Save the changes. If another user changed the record, refresh and review the latest values before saving again.
@@ -552,3 +552,20 @@ review the current filters before saving again. Save or resolve an outstanding
 preset change before switching workspaces.
 
 Fictional source-build sessions keep presets only while the app is running.
+
+### Search across HR
+
+Select **Search** or press **Ctrl+K**. Find an employee by name, code or job title,
+an applicant by name or position, or a page by its title. With an empty query,
+search suggests available pages and actions. Each result is labeled **Employee**,
+**Applicant**, **Page** or **Action**. Narrow the query when more than 40 results match.
+
+Select a result, or press **Enter** when exactly one matches. **Add employee** and
+**Add applicant** open a new draft; nothing is saved automatically. Employee and
+applicant records offer **Back to search results**. Save or discard open changes
+before returning. **Escape** closes search.
+
+Results use loaded records and current permissions. Refresh the workspace for
+newly saved records. Managers see only their permitted employee records; applicant
+search requires Recruiting access and an enabled Hiring workspace. Account or
+permission changes clear the previous search. Search never grants additional access.

@@ -1,12 +1,35 @@
+use super::search_index::{self, Target};
 use super::*;
-use crate::{desktop::Product, domain::Employee};
+use crate::desktop::Product;
 
 const QUERY_ID: &str = "find-employee-query";
 const MAX_RESULTS: usize = 40;
 
+#[derive(Clone)]
 pub(super) struct State {
     query: String,
     focus_query: bool,
+    access: crate::access::Access,
+    company: Uuid,
+    modules: Vec<Module>,
+}
+
+impl State {
+    fn new(data: &Snapshot) -> Self {
+        Self {
+            query: String::new(),
+            focus_query: true,
+            access: data.access.clone(),
+            company: data.company.id,
+            modules: data.workspaces.enabled.clone(),
+        }
+    }
+    fn current(&self, data: &Snapshot) -> bool {
+        search_index::available(data)
+            && self.company == data.company.id
+            && self.access == data.access
+            && self.modules == data.workspaces.enabled
+    }
 }
 
 pub(super) enum RecordOrigin {
@@ -14,35 +37,17 @@ pub(super) enum RecordOrigin {
     Document(Option<Uuid>),
 }
 
-fn employee_matches<'a>(data: &'a Snapshot, query: &str) -> Vec<&'a Employee> {
-    let query = query.trim().to_lowercase();
-    if query.is_empty() {
-        return Vec::new();
-    }
-    let mut matches: Vec<_> = data
-        .employees
-        .iter()
-        .filter(|employee| {
-            employee.company_id == data.company.id
-                && data.access.can_read_operational_employee(employee)
-        })
-        .filter(|employee| employee_identity_matches(employee, &query))
-        .collect();
-    matches.sort_by(|a, b| (&a.full_name, &a.employee_code).cmp(&(&b.full_name, &b.employee_code)));
-    matches
-}
-
 fn finder_dialog(
     ctx: &egui::Context,
     data: &Snapshot,
     state: &mut State,
     can_open: bool,
-) -> egui::ModalResponse<Option<Uuid>> {
+) -> egui::ModalResponse<Option<Target>> {
     egui::Modal::new(egui::Id::unique("employee-finder")).show(ctx, |ui| {
         let width = (ctx.content_rect().width() - 72.0).clamp(240.0, 520.0);
         ui.set_width(width);
         ui.horizontal(|ui| {
-            ui.heading("Find employee");
+            ui.heading("Search Workforce HR");
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui.button("Close").clicked() {
                     ui.close();
@@ -52,26 +57,23 @@ fn finder_dialog(
         let query = ui.add(
             egui::TextEdit::singleline(&mut state.query)
                 .id(egui::Id::unique(QUERY_ID))
-                .hint_text("Name or employee code")
+                .hint_text("Employee, applicant, page or action")
                 .char_limit(120)
                 .desired_width(f32::INFINITY),
         );
         if std::mem::take(&mut state.focus_query) {
             query.request_focus();
         }
-        if state.query.trim().is_empty() {
-            ui.label("Enter a name or employee code to search your directory.");
-            return None;
-        }
-        let results = employee_matches(data, &state.query);
+        ui.small("Search uses your current loaded records and permissions.");
+        let results = search_index::matches(data, &state.query);
         if results.is_empty() {
-            ui.label("No employees match your search.");
+            ui.label("No permitted results match. Try a name, code or page title.");
             return None;
         }
         let enter = (query.has_focus() || query.lost_focus())
             && ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
         let mut open = if can_open && enter && results.len() == 1 {
-            Some(results[0].id)
+            Some(results[0].target)
         } else {
             None
         };
@@ -86,21 +88,18 @@ fn finder_dialog(
             results_scroll
         };
         results_scroll.show(ui, |ui| {
-            for employee in results.iter().take(shown) {
-                let archived = if employee.status == EmployeeStatus::Archived {
-                    " · Archived"
+            for result in results.iter().take(shown) {
+                let detail = if result.detail.is_empty() {
+                    result.kind.to_owned()
                 } else {
-                    ""
+                    format!("{} · {}", result.kind, result.detail)
                 };
-                let label = format!(
-                    "{} · {}{archived}",
-                    employee.full_name, employee.employee_code,
-                );
+                let label = format!("{}\n{detail}", result.label);
                 let button = egui::Button::new(label)
                     .wrap_mode(egui::TextWrapMode::Wrap)
                     .min_size(Vec2::new(ui.available_width(), 30.0));
                 if ui.add_enabled(can_open, button).clicked() {
-                    open = Some(employee.id);
+                    open = Some(result.target);
                 }
             }
         });
@@ -117,11 +116,98 @@ fn finder_dialog(
 }
 
 impl HrisApp {
+    fn reconcile_search_scope(&mut self, ctx: &egui::Context) {
+        if self
+            .employee_finder
+            .as_ref()
+            .is_some_and(|s| !s.current(&self.data))
+        {
+            self.employee_finder = None;
+            clear_edit_history(ctx, &[QUERY_ID]);
+        }
+        if self
+            .applicant_search_origin
+            .as_ref()
+            .is_some_and(|s| !s.current(&self.data))
+        {
+            self.applicant_search_origin = None;
+            clear_edit_history(ctx, &[QUERY_ID]);
+        }
+        if let Some(RecordOrigin::Search(state)) = &mut self.employee_record_origin {
+            if !state.current(&self.data) {
+                *state = State::new(&self.data);
+            }
+        }
+    }
+
+    fn activate_search_target(&mut self, target: Target, state: State, ctx: &egui::Context) {
+        if !state.current(&self.data)
+            || !self.can_open_employee_finder()
+            || !search_index::permitted(&self.data, target)
+        {
+            return;
+        }
+        match target {
+            Target::Employee(id) => {
+                self.open_employee(id);
+                self.employee_record_origin = Some(RecordOrigin::Search(state));
+            }
+            Target::Applicant(id) => {
+                self.navigate(Page::Hiring, ctx);
+                if self.page != Page::Hiring {
+                    return;
+                }
+                let Some(record) = self
+                    .data
+                    .hiring
+                    .records
+                    .iter()
+                    .find(|a| a.id == id && a.company_id == self.data.company.id)
+                    .cloned()
+                else {
+                    return;
+                };
+                self.recruiting_state = Default::default();
+                self.onboarding_state = Default::default();
+                self.hiring_state.open(record);
+                self.hiring_state.tab = hiring_view::Tab::Details;
+                self.applicant_search_origin = Some(state);
+            }
+            Target::Page(page) => self.navigate(page, ctx),
+            Target::AddEmployee => {
+                self.navigate(Page::Employees, ctx);
+                if self.page == Page::Employees {
+                    self.employee_view = EmployeeView::Directory;
+                    self.new_employee();
+                }
+            }
+            Target::AddApplicant => {
+                self.navigate(Page::Hiring, ctx);
+                if self.page == Page::Hiring {
+                    self.recruiting_state = Default::default();
+                    self.onboarding_state = Default::default();
+                    self.hiring_state.add(self.data.company.today());
+                    self.applicant_search_origin = None;
+                }
+            }
+        }
+    }
+
+    pub(super) fn return_to_applicant_search(&mut self) {
+        if let Some(mut state) = self.applicant_search_origin.take()
+            && state.current(&self.data)
+            && self.can_open_employee_finder()
+        {
+            state.focus_query = true;
+            self.employee_finder = Some(state);
+        }
+    }
+
     pub(super) fn employee_finder_available(&self) -> bool {
         self.desktop.product == Product::Hris
             && self.data.mode != Mode::SignedOut
             && self.data.access.uses_desktop()
-            && workspaces::people_directory(&self.data.access)
+            && search_index::available(&self.data)
     }
 
     fn can_open_employee_finder(&self) -> bool {
@@ -135,23 +221,22 @@ impl HrisApp {
 
     fn employee_in_finder_scope(&self, id: Uuid) -> bool {
         self.employee_finder_available()
-            && self.data.employees.iter().any(|employee| {
-                employee.id == id
-                    && employee.company_id == self.data.company.id
-                    && self.data.access.can_read_operational_employee(employee)
-            })
+            && search_index::permitted(&self.data, Target::Employee(id))
     }
 
     pub(super) fn reconcile_employee_record_origin(&mut self, ctx: &egui::Context) {
+        self.reconcile_search_scope(ctx);
         let Some(origin) = &self.employee_record_origin else {
             return;
         };
-        let visible = self.employee_form.as_ref().and_then(|draft| draft.id).is_some_and(|id| {
-            match origin {
+        let visible = self
+            .employee_form
+            .as_ref()
+            .and_then(|draft| draft.id)
+            .is_some_and(|id| match origin {
                 RecordOrigin::Search(_) => self.employee_in_finder_scope(id),
                 RecordOrigin::Document(_) => documents::authorize(&self.data, id).is_ok(),
-            }
-        });
+            });
         if !visible {
             self.employee_record_origin = None;
             self.employee_form = None;
@@ -171,10 +256,7 @@ impl HrisApp {
 
     fn open_employee_finder(&mut self) {
         if self.employee_finder.is_none() && self.can_open_employee_finder() {
-            self.employee_finder = Some(State {
-                query: String::new(),
-                focus_query: true,
-            });
+            self.employee_finder = Some(State::new(&self.data));
         }
     }
 
@@ -183,7 +265,7 @@ impl HrisApp {
             && ui
                 .add_enabled(
                     self.can_open_employee_finder(),
-                    egui::Button::new(RichText::new("Find employee").size(12.0)),
+                    egui::Button::new(RichText::new("Search").size(12.0)),
                 )
                 .on_hover_text("Ctrl+K")
                 .on_disabled_hover_text("Finish the open edit or action first.")
@@ -194,6 +276,7 @@ impl HrisApp {
     }
 
     pub(super) fn employee_finder_shortcut(&mut self, ctx: &egui::Context) {
+        self.reconcile_search_scope(ctx);
         if self.employee_finder.is_none()
             && self.can_open_employee_finder()
             && ctx.input_mut(|input| input.consume_key(egui::Modifiers::CTRL, egui::Key::K))
@@ -206,7 +289,7 @@ impl HrisApp {
         let Some(mut state) = self.employee_finder.take() else {
             return;
         };
-        if !self.employee_finder_available() {
+        if !self.employee_finder_available() || !state.current(&self.data) {
             clear_edit_history(ctx, &[QUERY_ID]);
             return;
         }
@@ -215,12 +298,11 @@ impl HrisApp {
             clear_edit_history(ctx, &[QUERY_ID]);
             return;
         }
-        if let Some(id) = modal.inner
+        if let Some(target) = modal.inner
             && self.can_open_employee_finder()
-            && self.employee_in_finder_scope(id)
+            && search_index::permitted(&self.data, target)
         {
-            self.open_employee(id);
-            self.employee_record_origin = Some(RecordOrigin::Search(state));
+            self.activate_search_target(target, state, ctx);
             clear_edit_history(ctx, &[QUERY_ID]);
             return;
         }
@@ -236,10 +318,7 @@ mod tests {
     fn finder_focuses_search_and_opens_one_match_with_enter() {
         let data = DemoStore::new().data;
         let ctx = egui::Context::default();
-        let mut state = State {
-            query: String::new(),
-            focus_query: true,
-        };
+        let mut state = State::new(&data);
         let mut draw = |events, can_open| {
             let mut selection = None;
             let mut closed = false;
@@ -276,7 +355,7 @@ mod tests {
         );
         assert_eq!(
             draw(vec![key(egui::Key::Enter)], true),
-            (Some(data.employees[1].id), false)
+            (Some(Target::Employee(data.employees[1].id)), false)
         );
         assert_eq!(draw(vec![key(egui::Key::Escape)], true), (None, true));
     }
@@ -288,13 +367,50 @@ mod tests {
         data.access.role = Role::Manager;
         data.access.employee_id = Some(data.employees[3].id);
         data.access.direct_reports = vec![report, data.employees[2].id];
-        let results = employee_matches(&data, " ns-00 ");
+        let employees = |query: &str| {
+            search_index::matches(&data, query)
+                .into_iter()
+                .filter_map(|r| {
+                    if let Target::Employee(id) = r.target {
+                        Some(id)
+                    } else {
+                        None
+                    }
+                })
+                .collect::<Vec<_>>()
+        };
+        let results = employees(" ns-00 ");
         assert_eq!(results.len(), 2);
-        assert!(results.iter().any(|employee| employee.id == report));
-        assert_eq!(employee_matches(&data, "JAMIE")[0].id, report);
+        assert!(results.contains(&report));
+        assert_eq!(employees("JAMIE")[0], report);
         data.employees[1].company_id = Uuid::from_u128(80);
-        assert!(employee_matches(&data, "Jamie").is_empty());
-        assert!(employee_matches(&data, "Taylor").is_empty());
-        assert!(employee_matches(&data, "   ").is_empty());
+        assert!(search_index::matches(&data, "Jamie").is_empty());
+        assert!(search_index::matches(&data, "Taylor").is_empty());
+        assert!(
+            search_index::matches(&data, "   ")
+                .iter()
+                .all(|r| !matches!(r.target, Target::Employee(_)))
+        );
+    }
+
+    #[test]
+    fn a_search_query_cannot_carry_across_identity_role_team_or_hidden_module_changes() {
+        let mut data = DemoStore::new().data;
+        let state = State::new(&data);
+        assert!(state.current(&data));
+        data.access.direct_reports.push(Uuid::from_u128(92610));
+        assert!(!state.current(&data));
+        data.access = state.access.clone();
+        data.access.user_id = Uuid::from_u128(92611);
+        assert!(!state.current(&data));
+        data.access = state.access.clone();
+        data.access.role = Role::Manager;
+        assert!(!state.current(&data));
+        data.access = state.access.clone();
+        data.workspaces.enabled.clear();
+        assert!(!state.current(&data));
+        data.workspaces.enabled = state.modules.clone();
+        data.mode = Mode::SignedOut;
+        assert!(!state.current(&data));
     }
 }

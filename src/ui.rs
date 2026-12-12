@@ -1,6 +1,7 @@
 mod work_activity_view;
 mod design;
 mod employee_finder;
+mod search_index;
 mod forms;
 mod overview_work;
 mod queue_views;
@@ -115,6 +116,7 @@ pub struct HrisApp {
     review_visit: Option<design::ReviewVisit>,
     review_filter: design::ReviewFilter,
     employee_finder: Option<employee_finder::State>,
+    applicant_search_origin: Option<employee_finder::State>,
     employee_record_origin: Option<employee_finder::RecordOrigin>,
     services_state: services_view::State,
     overview_work: overview_work::State,
@@ -403,6 +405,7 @@ impl HrisApp {
             review_visit: None,
             review_filter: design::ReviewFilter::default(),
             employee_finder: None,
+            applicant_search_origin: None,
             employee_record_origin: None,
             relations_state: Default::default(),
             benefits_state: Default::default(),
@@ -1203,6 +1206,7 @@ impl HrisApp {
                     }
                     if self.data.access != data.access || self.data.mode != data.mode {
                         self.employee_finder = None;
+                        self.applicant_search_origin = None;
                         self.employee_record_origin = None;
                         clear_edit_history(ctx, &["find-employee-query"]);
                     }

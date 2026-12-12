@@ -50,6 +50,14 @@ pub(super) struct State {
     pub closing: bool,
 }
 impl State {
+    pub(super) fn add(&mut self, today: NaiveDate) {
+        self.form=Some(Editor { draft:ApplicantDraft::new(today),original:None,
+            reason:"Application recorded".into() });
+        self.tab=Tab::Details;
+        self.closing=false;
+        self.next=None;
+        self.reason.clear();
+    }
     pub fn editing(&self) -> bool {
         self.form.is_some()
     }
@@ -267,13 +275,7 @@ impl HrisApp {
         card(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 if primary(ui, "Add applicant") {
-                    self.hiring_state.form = Some(Editor {
-                        draft: ApplicantDraft::new(self.data.company.today()),
-                        original: None,
-                        reason: "Application recorded".into(),
-                    });
-                    self.hiring_state.tab = Tab::Details;
-                    self.hiring_state.closing = false;
+                    self.hiring_state.add(self.data.company.today());
                 }
                 if ui.button("Interview agenda").clicked() {
                     self.recruiting_state.agenda = true;
@@ -410,6 +412,7 @@ impl HrisApp {
             return;
         };
         let mut close = false;
+        let mut return_to_search = false;
         let mut action = None;
         let current = e
             .draft
@@ -424,6 +427,15 @@ impl HrisApp {
         };
         card(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
+                if self.applicant_search_origin.is_some() {
+                    let ready=!self.busy && self.hiring_state.pending.is_none()
+                        && !e.changed() && e.reason.trim().is_empty()
+                        && self.hiring_state.reason.trim().is_empty()
+                        && !self.recruiting_state.editing() && !self.onboarding_state.editing();
+                    if ui.add_enabled(ready,egui::Button::new("Back to search results"))
+                        .on_disabled_hover_text("Save or discard the open changes first.").clicked()
+                    {close=true;return_to_search=true;}
+                }
                 if ui.button("< All applicants").clicked() {
                     if e.changed()
                         || !self.hiring_state.reason.is_empty()
@@ -682,6 +694,8 @@ impl HrisApp {
             self.hiring_state.closing = false;
             self.hiring_state.reason.clear();
             self.hiring_state.next = None;
+            if return_to_search { self.return_to_applicant_search(); }
+            else {self.applicant_search_origin=None;}
         } else {
             self.hiring_state.form = Some(e);
         }
