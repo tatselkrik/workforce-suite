@@ -108,6 +108,12 @@ try {
   const recruitingMigrations=[];
   for (const filename of (await readdir(folder)).filter(f=>f.endsWith('.sql')).sort()) {
     if(filename.endsWith('_workforce_attendance_and_work_reports.sql')||filename.endsWith('_workforce_attendance_kiosk.sql')){workforceMigrations.push(filename);continue;}
+    // Keep the receipt and history migrations together after the staged shift
+    // and staff upgrades. The history function declares a shift_assignments row.
+    if(filename.endsWith('_employee_bulk_updates.sql') || filename.endsWith('_employee_batch_history.sql')) {
+      workforceMigrations.push(filename);
+      continue;
+    }
     if(filename.endsWith('_staff_workflow_people.sql')){staffWorkflowMigrations.push(filename);continue;}
     if(filename.endsWith('_staff_account_safeguards.sql')){staffPermissionMigrations.push(filename);continue;}
     if(filename.endsWith('_staff_account_history.sql')){staffPermissionMigrations.push(filename);continue;}
