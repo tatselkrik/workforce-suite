@@ -4,12 +4,14 @@ use crate::shifts::{ShiftAssignmentDraft, ShiftPlan};
 use crate::staff_roles::Capability;
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
+#[path="batch_history.rs"]
+pub mod log;
 use std::collections::BTreeSet;
 use uuid::Uuid;
 
 pub const LIMIT: usize = 100;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Field {
     #[default]

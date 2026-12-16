@@ -82,5 +82,61 @@ try {
  await session(admin);eq((await people())[0].job_title,'Specialist');
  await db.query("select public.save_company_account($1,$2,'manager',true,null,null)",[hr,`bulk-${hr}@example.invalid`]);
  await session(hr);await reject(updated);
+ // Reversal trusts only the protected receipt and current permissions.
+ const timeline=async(page=0,c=company)=>(await db.query('select public.employee_batch_history($1,$2) as entries',[c,page])).rows[0].entries;
+ const reverseSql='select public.reverse_employee_batch($1::jsonb) as receipt';
+ const undo=async u=>(await db.query(reverseSql,[JSON.stringify(u)])).rows[0].receipt;
+ const refusal=async u=>deny(reverseSql,[JSON.stringify(u)]);
+ const request=b=>({company_id:company,actor_id:b.actor,request_id:b.id,retry_id:id(),user_id:admin,reason:'Correct selection'});
+ const denied=request(updated);
+ await deny('select public.employee_batch_history($1,0)',[company]);
+ await refusal({...denied,user_id:hr});
+ for(const user of [manager,employee,outsider,null]){
+   await session(user,user?'authenticated':'anon');
+   await deny('select public.employee_batch_history($1,0)',[company]);
+   await refusal({...denied,user_id:user});
+ }
+ await session(admin);
+ await deny('select public.employee_batch_history($1,0)',[id()]);
+ await deny('select * from hris_private.employee_batch_evidence');
+ await deny('select * from hris_private.employee_batch_reversals');
+ eq((await timeline()).find(x=>x.request_id===updated.id).total,2);
+ await refusal({...denied,user_id:employee}); await refusal({...denied,reason:'  '});
+ await refusal({...denied,company_id:id()});await refusal({...denied,changes:[]});
+ await refusal(request(b));
+ const beforeUndo=await people();
+ eq(await undo(denied),denied.retry_id);
+ const reverted=await people();
+ eq(reverted.slice(0,2).map(p=>p.job_title),original.slice(0,2).map(p=>p.job_title));
+ eq(reverted.slice(0,2).map(p=>p.department),beforeUndo.slice(0,2).map(p=>p.department));
+ eq(await undo(denied),denied.retry_id);
+ eq(await people(),reverted);
+ eq((await timeline()).find(x=>x.request_id===updated.id).reversal_reason,denied.reason);
+ await refusal({...denied,reason:'different'});await refusal(request(updated));
+ for(const field of ['reports_to','employment_type','work_location']){
+   const prev=await people();
+   const ref=field==='reports_to'?prev[3]:(await db.query('select id,revision::int from public.'+field+'s where active and id<>$1 limit 1',[prev[0][field+'_id']])).rows[0];
+   const ch={...await batch(field,ref.id),revision:ref.history??ref.revision};
+   await apply(ch);await undo(request(ch));
+   const key=field==='reports_to'?field:field+'_id';
+   eq((await people()).slice(0,2).map(p=>p[key]),prev.slice(0,2).map(p=>p[key]));
+ }
+ const reassign={...await batch('shift',template),revision:0,effective_on:'2029-12-31',timezone};
+ reassign.rows.forEach(r=>r.schedule=1);
+ await apply(reassign);await undo(request(reassign));
+ eq(await shifts(),6);
+ eq((await db.query('select count(*)::int n from public.shift_assignments where sequence=3 and plan is null')).rows[0].n,2);
+ const late={...reassign,id:id(),effective_on:'2031-02-01',rows:(await rows()).map(r=>({...r,schedule:3}))};
+ const secondTemplate=(await db.query('select public.save_shift_template($1::jsonb)id',[JSON.stringify({name:'Evening',days:[1,2,3,4,5],start_minute:780,end_minute:1260,works_on_holidays:false,active:true,id:null,expected_revision:null,break_rules:[]})])).rows[0].id;
+ late.value=secondTemplate;await apply(late);await undo(request(late));
+ const logged=(await timeline()).find(x=>x.request_id===late.id).changes[0];
+ eq(logged.before,'Day · 08:00 – 17:00 · v1');
+ eq(logged.after,'Evening · 13:00 – 21:00 · v1');
+ eq((await db.query("select count(*)::int n from public.shift_assignments where sequence=5 and plan->>'name'='Day'")).rows[0].n,2);
+ const title=await batch('job_title','New title');await apply(title);
+ const stale={...await batch('department','Support')};stale.rows=stale.rows.slice(1);await apply(stale);
+ const edited=await people();await refusal(request(title));eq(await people(),edited);
+ const first=await timeline(),next=await timeline(1);
+ eq(first.length,11);eq(first[10].request_id,next[0].request_id);
  console.log(checks+' employee bulk checks passed');
 }finally{await db.close();}

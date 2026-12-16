@@ -5,6 +5,8 @@ mod employee_summary;
 mod search_index;
 mod forms;
 mod bulk_view;
+mod batch_review;
+mod completeness;
 mod overview_work;
 mod queue_views;
 mod leadership_view;
@@ -122,6 +124,8 @@ pub struct HrisApp {
     employee_record_origin: Option<employee_finder::RecordOrigin>,
     employee_visit: Option<employee_summary::Visit>,
     bulk: Option<bulk_view::State>,
+    batch_history: Option<batch_review::History>,
+    completeness: Option<completeness::State>,
     services_state: services_view::State,
     overview_work: overview_work::State,
     queue_views_state: queue_views::State,
@@ -413,6 +417,8 @@ impl HrisApp {
             employee_record_origin: None,
             employee_visit: None,
             bulk: None,
+            batch_history: None,
+            completeness: None,
             relations_state: Default::default(),
             benefits_state: Default::default(),
             organization: organization_view::State::default(),
@@ -1189,6 +1195,16 @@ impl HrisApp {
             if update.relations_rejected { self.relations_state.reject(); }
             match update.result {
                 Ok(data) => {
+                    if self.data.access != data.access || self.data.mode != data.mode || !crate::bulk::allowed(&data) {
+                        self.batch_history = None;
+                        self.completeness = None;
+                    } else if let Some((page,rows))=update.batch_page {
+                        if self.batch_history.is_some() {
+                            self.batch_history=Some(batch_review::History::loaded(page,rows));
+                        }
+                    } else if update.reversed_batch.is_some_and(|id| self.batch_history.as_ref().is_some_and(|s|s.confirmed(id))) {
+                        self.batch_history=None;
+                    }
                     if self.data.access != data.access || self.data.mode != data.mode
                         || update.bulk_id.is_some_and(|id| self.bulk.as_ref().is_some_and(|b| b.confirmed(id))) {
                         self.bulk = None;
@@ -1681,7 +1697,7 @@ impl HrisApp {
     }
 
     fn navigate(&mut self, page: Page, ctx: &egui::Context) {
-        if self.bulk.is_some() {
+        if self.bulk.is_some() || self.batch_history.as_ref().is_some_and(|s|s.editing()) {
             self.notice = Some(("Finish or cancel the bulk update first.".into(), false));
             return;
         }
@@ -1721,6 +1737,8 @@ impl HrisApp {
             self.clear_profile_secrets(ctx);
             self.session_confirmation = None;
             self.account_form = None;
+            self.batch_history = None;
+            self.completeness = None;
             self.page = page;
         }
     }
@@ -2574,7 +2592,7 @@ impl HrisApp {
     }
 
     fn has_unsaved_edits(&self) -> bool {
-        self.bulk.is_some() || self.queue_views_state.editing()
+        self.bulk.is_some() || self.batch_history.as_ref().is_some_and(|s|s.editing()) || self.queue_views_state.editing()
             || self.workspace_draft.as_ref().is_some_and(|d| d.changed())
             || self.employee_form.is_some()
             || self.document_form.is_some()
@@ -2781,6 +2799,14 @@ impl HrisApp {
             self.employee_record(ui);
             return;
         }
+        if self.batch_history.is_some() {
+            self.history_panel(ui);
+            return;
+        }
+        if self.completeness.is_some() {
+            self.completeness_panel(ui);
+            return;
+        }
         if self.performance_state.editing()
             || self.learning_state.editing()
             || self.career_state.editing()
@@ -2911,6 +2937,15 @@ impl HrisApp {
                 && ui.add_enabled(!self.has_unsaved_edits(), egui::Button::new("Bulk update")).clicked()
             {
                 self.bulk = Some(bulk_view::State::new(self));
+            }
+            if crate::bulk::allowed(&self.data) {
+                if ui.add_enabled(!self.has_unsaved_edits(), egui::Button::new("Bulk history")).clicked() {
+                    self.batch_history=Some(Default::default());
+                    self.send(Command::BatchHistory(0));
+                }
+                if ui.add_enabled(!self.has_unsaved_edits(), egui::Button::new("Missing details")).clicked() {
+                    self.completeness=Some(Default::default());
+                }
             }
         });
         if previous
@@ -4765,6 +4800,7 @@ impl eframe::App for HrisApp {
                             && !self.review_queue_has_draft()
                             && self.employee_form.is_none()
                             && self.bulk.is_none()
+                            && !self.batch_history.as_ref().is_some_and(|s|s.editing())
                             && !self.staff_provision_state.has_draft()
                             && !self.hiring_state.editing()
                             && !self.recruiting_state.editing()

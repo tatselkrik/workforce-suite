@@ -674,3 +674,46 @@ the review, refresh and review again. If the connection drops before you see
 confirmation, choose **Retry same update**. This checks the original request
 without applying it twice. If you close the review, verify the records before
 starting another update.
+
+<!-- pagebreak -->
+
+## Review bulk changes and missing details
+
+In **Workforce HR → Employees → Directory**, staff with personnel access can
+review bulk changes and find gaps in active employee records. Shift history
+also requires attendance administration access.
+
+### Review or reverse a batch
+
+1. Choose **Bulk history**. Recent batches appear first. Select a field and count to see the reason, who made the change and the employees affected.
+2. Choose **Review reversal**. Read each row from the saved value to the proposed original value. Check the effective date for a shift.
+3. Enter a reason and select **Confirm reversal**. The whole batch must be safe to restore. The original changes remain in history.
+4. Open **Bulk history** again to check the reversal time, staff member and reason.
+
+If the connection drops, choose **Retry same reversal**. To check whether the
+save went through, choose **Discard review and reload**. A second submission of
+the same reversal cannot add another correction.
+
+**History only** marks older batches without verified original values. Later
+employment changes, archived records and unavailable previous choices can
+prevent a reversal. For a shift, later schedule changes or a revised previous
+template can also block it. Review the affected records individually in these
+cases. A reversal keeps the original history, punches and issued payslips.
+
+### Find incomplete employee records
+
+Choose **Missing details**. Counts show employees with at least one gap in each
+category. An employee may appear in several categories. The checks are reminders
+and do not prevent saving a record.
+
+| Filter | What to check |
+| --- | --- |
+| Employment | Department, job title, date joined, employment type and work location |
+| Contact | Phone, personal email and address |
+| Emergency | Contact name, relationship and at least one phone number |
+| Contract | A completed, unarchived contract upload, where document access is available |
+
+Search by name, code or department. Choose a category beside an employee to
+open the relevant section. Save changes or upload the file, then close the
+record to return to the filtered list. A filed contract does not establish
+whether its terms are current.

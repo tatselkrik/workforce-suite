@@ -2337,6 +2337,8 @@ fn decode<T: DeserializeOwned>(response: Response) -> Result<T> {
 }
 
 pub enum Command {
+    BatchHistory(usize),
+    ReverseBatch(crate::bulk::log::Undo),
     WorkActivity(Option<Value>),
     WorkReportFollowUps(NaiveDate),
     Services(crate::services::Operation),
@@ -2453,6 +2455,8 @@ pub enum Command {
 }
 
 pub struct Update {
+    pub batch_page: Option<(usize,Vec<crate::bulk::log::Entry>)>,
+    pub reversed_batch: Option<Uuid>,
     pub bulk_id: Option<Uuid>,
     pub work_activity: Option<crate::work_activity::Context>,
     pub work_activity_clear: bool,
@@ -2531,6 +2535,7 @@ fn worker_in(
         >::new();
         let mut demo_resumes = std::collections::HashMap::new();
         let mut demo_services = crate::services::Demo::default();
+        let mut demo_batches = Vec::<crate::bulk::log::Entry>::new();
         let mut services_loaded = false;
         let mut demo_benefits = crate::benefits::Demo::default();
         let mut benefits_loaded = false;
@@ -2555,6 +2560,8 @@ fn worker_in(
                 Command::Change(Action::Bulk(batch)) => Some(batch.id),
                 _ => None,
             };
+            let mut batch_page = None;
+            let mut reversed_batch = None;
             let refresh_services = services_loaded && matches!(&command, Command::Refresh);
             let services_requested = matches!(&command,Command::Services(_));
             let mut services_result = None;
@@ -2922,6 +2929,7 @@ fn worker_in(
                     Ok(match demo.as_mut() {
                         Some(store) => {
                             *store = DemoStore::new();
+                            demo_batches.clear();
                             demo_account = Some(AccountProfile::demo());
                             store.data.clone()
                         }
@@ -2938,6 +2946,42 @@ fn worker_in(
                         .map(|store| store.data.clone())
                         .context("Sign in to HRIS to access company records."),
                 },
+                Command::BatchHistory(page) => (|| {
+                    use crate::bulk::log::{Entry,PAGE};
+                    ensure!(crate::bulk::allowed(&current) && page <= 1_000_000,"Current personnel access required.");
+                    let (data,rows) = if let Some(client)=cloud.as_mut() {
+                        let rows:Vec<Entry>=decode(client.request(Method::POST,"rpc/employee_batch_history")?
+                            .json(&json!({"p_company":current.company.id,"p_page":page})).send()?)?;
+                        let data=client.snapshot()?;
+                        if current.access!=data.access {return Err(AccessRevoked.into());}
+                        (data,rows)
+                    } else {
+                        ensure!(current.mode==Mode::Demo,"Sign in first.");
+                        (current.clone(),demo_batches.iter().skip(page*PAGE).take(PAGE+1).cloned().collect())
+                    };
+                    ensure!(rows.len()<=PAGE+1,"Unexpected batch history size.");
+                    for row in &rows {row.validate(&data)?;}
+                    batch_page=Some((page,rows));
+                    message="Bulk history refreshed.".into();
+                    Ok(data)
+                })(),
+                Command::ReverseBatch(u) => (|| {
+                    ensure!(crate::bulk::allowed(&current) && u.company_id==current.company.id && u.user_id==current.access.user_id,"Current personnel access required.");
+                    let data=if let Some(client)=cloud.as_mut() {
+                        let saved:Uuid=decode(client.request(Method::POST,"rpc/reverse_employee_batch")?
+                            .json(&json!({"p_undo":u})).send().context("No confirmation. Retry the same reversal.")?)?;
+                        ensure!(saved==u.retry_id,"Receipt mismatch. Check history before continuing.");
+                        client.snapshot().context("Reversal saved. Retry the same request to refresh records.")?
+                    } else {
+                        let db=demo.as_mut().context("Sign in first.")?;
+                        let entry=demo_batches.iter_mut().find(|e|e.request_id==u.request_id&&e.actor_id==u.actor_id).context("Batch unavailable.")?;
+                        entry.restore_demo(db,&u)?;
+                        db.data.clone()
+                    };
+                    reversed_batch=Some(u.retry_id);
+                    message="Reversal confirmed. Earlier history has been preserved.".into();
+                    Ok(data)
+                })(),
                 Command::Change(action) => {
                     message = if let Action::Bulk(batch) = &action {
                         format!("Bulk update confirmed for {} employee(s).", batch.len())
@@ -2953,7 +2997,16 @@ fn worker_in(
                         None => demo
                             .as_mut()
                             .context("Sign in to HRIS to access company records.")
-                            .and_then(|store| store.execute(action).map(|_| store.data.clone())),
+                            .and_then(|store| {
+                                if let Action::Bulk(batch)=&action {
+                                    let mut next=DemoStore{data:store.data.clone()};
+                                    next.execute(action.clone())?;
+                                    let log=crate::bulk::log::Entry::demo(batch,&store.data,&next.data)?;
+                                    demo_batches.insert(0,log);
+                                    *store=next;
+                                } else {store.execute(action)?;}
+                                Ok(store.data.clone())
+                            }),
                     }
                 }
                 Command::ImportErrors {
@@ -3674,6 +3727,7 @@ fn worker_in(
             }
             if events
                 .send(Update {
+                    batch_page, reversed_batch,
                     bulk_id: if result.is_ok() { bulk_id } else { None },
                     work_activity: work_activity_result,
                     work_activity_clear: work_activity_requested && result.is_err(),
@@ -3745,6 +3799,7 @@ fn worker_in(
                         .unwrap_or_else(|e| UpdateState::Failed(e.to_string()));
                     if events
                         .send(Update {
+                            batch_page: None, reversed_batch: None,
                             bulk_id: None,
                             work_activity: None,
                             work_activity_clear: false,
