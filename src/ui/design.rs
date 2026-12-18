@@ -339,6 +339,14 @@ pub(super) fn icon(ui: &Ui, page: Page, rect: egui::Rect, color: Color32) {
         );
     };
     match page {
+        Page::Calendar => {
+            box_at(0.08, 0.16, 0.84, 0.75);
+            line((0.08, 0.4), (0.92, 0.4));
+            for x in [0.3, 0.7] {
+                line((x, 0.06), (x, 0.26));
+            }
+            p.circle_filled(at(0.34, 0.62), rect.width() * 0.085, s.color);
+        }
         Page::Overview => {
             for (x, y) in [(0.10, 0.10), (0.56, 0.10), (0.10, 0.56), (0.56, 0.56)] {
                 box_at(x, y, 0.34, 0.34);

@@ -33,6 +33,7 @@ impl State {
 }
 
 pub(super) enum RecordOrigin {
+    Calendar,
     Search(State),
     Document(Option<Uuid>),
 }
@@ -263,6 +264,7 @@ impl HrisApp {
             .and_then(|draft| draft.id)
             .is_some_and(|id| match origin {
                 RecordOrigin::Search(_) => self.employee_in_finder_scope(id),
+                RecordOrigin::Calendar => self.employee_in_finder_scope(id),
                 RecordOrigin::Document(_) => documents::authorize(&self.data, id).is_ok(),
             });
         if !visible {

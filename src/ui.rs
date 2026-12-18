@@ -8,6 +8,7 @@ mod bulk_view;
 mod batch_review;
 mod completeness;
 mod overview_work;
+mod hr_calendar;
 mod queue_views;
 mod leadership_view;
 mod benefits_view;
@@ -128,6 +129,7 @@ pub struct HrisApp {
     completeness: Option<completeness::State>,
     services_state: services_view::State,
     overview_work: overview_work::State,
+    calendar: hr_calendar::State,
     queue_views_state: queue_views::State,
     relations_state: relations_view::State,
     benefits_state: benefits_view::State,
@@ -408,6 +410,7 @@ impl HrisApp {
             employee_view: EmployeeView::Directory,
             services_state: Default::default(),
             overview_work: Default::default(),
+            calendar: Default::default(),
             queue_views_state: Default::default(),
             work_state: Default::default(),
             review_visit: None,
@@ -1182,6 +1185,7 @@ impl HrisApp {
             if update.background {
                 continue;
             }
+            self.calendar.invalidate();
             self.busy = false;
             self.work_state.follow_ups = None;
             if update.work_activity_clear { self.work_state.context=None; }
@@ -1231,6 +1235,8 @@ impl HrisApp {
                         self.leave_state.saving_revision = None;
                     }
                     if self.data.access != data.access || self.data.mode != data.mode {
+                        self.calendar = Default::default();
+                        clear_edit_history(ctx, &["calendar-search"]);
                         self.employee_visit = None;
                         self.employee_finder = None;
                         self.applicant_search_origin = None;
@@ -1476,6 +1482,8 @@ impl HrisApp {
                         && career_saved
                         && payroll_saved;
                     if self.data.workspaces.enabled != data.workspaces.enabled {
+                        self.calendar = Default::default();
+                        clear_edit_history(ctx, &["calendar-search"]);
                         self.employee_visit = None;
                         self.sidebar_last_page = None;
                     }
@@ -1729,6 +1737,8 @@ impl HrisApp {
                 return;
             }
             self.overview_work.visit = None;
+            self.calendar.visit = None;
+            self.calendar.invalidate();
             if self.review_queue_has_draft() {
                 return;
             }
@@ -2422,6 +2432,7 @@ impl HrisApp {
         ui.add_space(14.0);
         self.update_banner(ui);
         let (title, subtitle) = match self.page {
+            Page::Calendar => ("Calendar", "Schedules, milestones and deadlines in company time."),
             Page::Overview => (
                 "Overview",
                 "People and work, at a glance.",
@@ -4839,6 +4850,9 @@ impl eframe::App for HrisApp {
                     if ui.add_enabled_ui(!form_open, |ui| self.my_work_navigation(ui)).inner {
                         return;
                     }
+                    if ui.add_enabled_ui(!form_open, |ui| self.calendar_return(ui)).inner {
+                        return;
+                    }
                     if ui.add_enabled_ui(!form_open, |ui| self.employee_return(ui)).inner {
                         return;
                     }
@@ -4872,6 +4886,7 @@ impl eframe::App for HrisApp {
                             self.header(ui);
                             ui.add_enabled_ui(!self.busy, |ui| match self.page {
                                 Page::Overview => self.overview(ui),
+                                Page::Calendar => self.hr_calendar(ui),
                                 Page::Employees => self.employees(ui),
                                 Page::Attendance => self.attendance(ui),
                                 Page::Leave => self.leave(ui),

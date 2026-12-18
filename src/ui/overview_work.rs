@@ -94,6 +94,29 @@ impl Item {
     }
 }
 
+pub(super) fn assigned_services<'a>(
+    data: &'a Snapshot,
+    context: Option<&'a services::Context>,
+) -> impl Iterator<Item = &'a services::Ticket> {
+    context
+        .filter(|c| {
+            c.company_id == data.company.id
+                && c.user_id == data.access.user_id
+                && Some(c.employee_id) == data.access.employee_id
+                && c.audience == services::Audience::Staff
+                && services::admitted(&data.access, c.audience)
+        })
+        .into_iter()
+        .flat_map(move |c| {
+            c.requests.iter().filter(move |t| {
+                t.company_id == data.company.id
+                    && t.assignee_user_id == Some(data.access.user_id)
+                    && t.status.active()
+                    && c.visible(t, &data.access)
+            })
+        })
+}
+
 fn rows(data: &Snapshot, context: Option<&services::Context>, now: DateTime<Utc>) -> Vec<Item> {
     if data.mode == Mode::SignedOut
         || data.company.id != data.access.company_id
@@ -145,28 +168,15 @@ fn rows(data: &Snapshot, context: Option<&services::Context>, now: DateTime<Utc>
             }
         }
     }
-    if let Some(c) = context.filter(|c| {
-        c.company_id == data.company.id
-            && c.user_id == data.access.user_id
-            && Some(c.employee_id) == own
-            && c.audience == services::Audience::Staff
-            && services::admitted(&data.access, c.audience)
-    }) {
-        for t in &c.requests {
-            if t.assignee_user_id == Some(data.access.user_id)
-                && t.status.active()
-                && c.visible(t, &data.access)
-            {
-                items.push(Item {
-                    target: Target::Service(t.id),
-                    title: t.title.clone(),
-                    person: t.requester_name.clone(),
-                    status: format!("Service · {}", t.status.label()),
-                    date: t.due_on,
-                    interview: false,
-                });
-            }
-        }
+    for t in assigned_services(data, context) {
+        items.push(Item {
+            target: Target::Service(t.id),
+            title: t.title.clone(),
+            person: t.requester_name.clone(),
+            status: format!("Service · {}", t.status.label()),
+            date: t.due_on,
+            interview: false,
+        });
     }
     let active = |id| {
         data.employees.iter().any(|e| {
@@ -247,11 +257,11 @@ fn rows(data: &Snapshot, context: Option<&services::Context>, now: DateTime<Utc>
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use serde_json::json;
 
-    fn fixture() -> (Snapshot, DateTime<Utc>) {
+    pub(in crate::ui) fn fixture() -> (Snapshot, DateTime<Utc>) {
         let mut data = DemoStore::new().data;
         data.access.user_id = Uuid::from_u128(24001);
         data.accounts[0].user_id = data.access.user_id;
@@ -323,7 +333,7 @@ mod tests {
             .map(|i| i.target)
             .collect()
     }
-    fn add_appraisal(data: &mut Snapshot, now: DateTime<Utc>) -> Uuid {
+    pub(in crate::ui) fn add_appraisal(data: &mut Snapshot, now: DateTime<Utc>) -> Uuid {
         let person = data.learning.training[0].employee_id;
         let cycle_id = Uuid::from_u128(24006);
         data.performance.cycles.push(
@@ -512,10 +522,15 @@ mod tests {
             updated_at: now,
         });
         let service_count = |c: &services::Context| {
-            rows(&data, Some(c), now)
+            let count = rows(&data, Some(c), now)
                 .iter()
                 .filter(|i| matches!(i.target, Target::Service(_)))
-                .count()
+                .count();
+            assert_eq!(
+                count,
+                super::super::hr_calendar::service_count_for_test(&data, c, now.date_naive())
+            );
+            count
         };
         assert_eq!(service_count(&context), 0);
         context.requests[0].assignee_user_id = Some(data.access.user_id);
@@ -744,6 +759,12 @@ impl HrisApp {
         {
             return;
         }
+        if self.open_work_record(target, ctx) {
+            self.overview_work.visit = Some(target);
+        }
+    }
+
+    pub(super) fn open_work_record(&mut self, target: Target, ctx: &egui::Context) -> bool {
         let page = match target {
             Target::Interview(_) | Target::Onboarding(_) => Page::Hiring,
             Target::Service(_) => Page::Services,
@@ -751,7 +772,7 @@ impl HrisApp {
         };
         self.navigate(page, ctx);
         if self.page != page {
-            return;
+            return false;
         }
         match target {
             Target::Interview(id) => {
@@ -765,7 +786,7 @@ impl HrisApp {
             }
             Target::Service(id) => {
                 if !self.services_state.open_assigned(&self.data, id) {
-                    return;
+                    return false;
                 }
             }
             Target::Appraisal(id) => {
@@ -778,7 +799,7 @@ impl HrisApp {
                 self.learning_state.open_notice(employee, id, false);
             }
         }
-        self.overview_work.visit = Some(target);
+        true
     }
 
     fn my_work_target_open(&self, target: Target) -> bool {

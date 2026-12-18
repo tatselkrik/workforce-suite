@@ -423,7 +423,7 @@ impl HrisApp {
         }
     }
 
-    fn open_document_reminder(&mut self, id: Uuid) {
+    pub(super) fn open_document_reminder(&mut self, id: Uuid) {
         let Some(employee) = reminder_document(&self.data, id).map(|doc| doc.employee_id) else {
             self.notice = Some((
                 "This document reminder is no longer available. Refresh notifications.".into(),

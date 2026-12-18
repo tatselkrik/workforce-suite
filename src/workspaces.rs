@@ -249,10 +249,12 @@ pub enum Page {
     Settings,
     Profile,
     Notifications,
+    Calendar,
 }
 impl Page {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Overview,
+        Self::Calendar,
         Self::Services,
         Self::Employees,
         Self::Attendance,
@@ -267,6 +269,7 @@ impl Page {
     pub fn title(self) -> &'static str {
         match self {
             Self::Overview => "Overview",
+            Self::Calendar => "Calendar",
             Self::Services => "Employee services",
             Self::Employees => "Employees",
             Self::Attendance => "Attendance",
@@ -329,6 +332,7 @@ pub fn visible(page: Page, data: &Snapshot) -> bool {
     match page {
         Page::Services
         | Page::Overview
+        | Page::Calendar
         | Page::Attendance
         | Page::Leave
         | Page::Settings
@@ -351,11 +355,11 @@ pub fn entries(data: &Snapshot) -> Vec<Entry> {
         return Vec::new();
     }
     let a = &data.access;
-    let mut result = vec![Entry {
-        page: Page::Overview,
-        label: "Overview",
+    let mut result = [Page::Overview, Page::Calendar].map(|page| Entry {
+        page,
+        label: page.title(),
         group: None,
-    }];
+    }).to_vec();
     let mut add = |page, label, group| {
         if visible(page, data) {
             result.push(Entry {

@@ -118,6 +118,7 @@ fn two_products_keep_distinct_identities_and_payroll_requires_real_protected_res
                 Page::Accounts,
                 Page::Reports,
                 Page::Overview,
+                Page::Calendar,
             ] {
                 assert!(!Product::Payroll.visible(p, &d));
             }

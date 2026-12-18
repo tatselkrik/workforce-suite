@@ -133,6 +133,7 @@ pub(super) fn matches(data: &Snapshot, query: &str) -> Vec<Match> {
             workspaces::label(page, data)
         };
         let aliases = match page {
+            Page::Calendar => "calendar agenda schedule holidays anniversaries",
             Page::Hiring => "recruitment applicants interviews onboarding",
             Page::Employees => "people directory",
             Page::Services => "requests help service",

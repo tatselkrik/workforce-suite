@@ -717,3 +717,41 @@ Search by name, code or department. Choose a category beside an employee to
 open the relevant section. Save changes or upload the file, then close the
 record to return to the filtered list. A filed contract does not establish
 whether its terms are current.
+
+<!-- pagebreak -->
+
+## Plan the week in Calendar
+
+In Workforce HR, select **Calendar** below **Overview**. Dates follow the company
+time zone. Each item comes from a record you have permission to view.
+
+### Choose a date
+
+1. Choose **Month** for the whole month, **Week** for Monday through Sunday or **Agenda** for 30 days starting on the selected date.
+2. Use the arrows to move between periods. Select the date heading to jump to a different date, or **Today** to return to the current company date.
+3. In Month or Week, select a day to see its events. The colored dots match the categories above the calendar. Week also shows daily event counts.
+
+### Find and open an event
+
+On a narrow screen, open **Filters** first. Choose a category or search by
+name, employee code or event title. You can
+combine the department and employee filters. The choices come from visible
+events in the period. Choose **Clear filters** to see the whole period again.
+
+Select an event title to open its record. Save or cancel any edits before
+selecting **Back to Calendar**. The calendar retains the selected date and
+filters as you move between records.
+
+| Category | What appears |
+| --- | --- |
+| Leave | Approved days and half-days based on recorded leave charges |
+| Hiring | Interviews in company time and open onboarding start dates |
+| Development | Appraisal deadlines, training dates and certificate expiry |
+| Documents | Contract end dates and document expiry dates |
+| Tasks | Due dates for visible onboarding tasks and service requests assigned to you |
+| Company | Holidays and non-working days from the policy in effect on that date |
+| Anniversaries | Work anniversaries based on the employee’s recorded joining date |
+
+Company non-working days follow the general workweek. Check **Attendance**
+for individual shift assignments. An empty day means there are no matching
+events in the current view. It does not establish that everyone is available.

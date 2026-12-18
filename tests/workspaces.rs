@@ -70,6 +70,7 @@ fn role_focused_navigation_obeys_all_module_combinations_without_changing_author
                 for page in [
                     Page::Services,
                     Page::Overview,
+                    Page::Calendar,
                     Page::Attendance,
                     Page::Leave,
                     Page::Settings,
