@@ -57,7 +57,7 @@ pub fn run(station: Option<Uuid>) -> crate::desktop::AppResult {
         ..Default::default()
     };
     eframe::run_native(
-        "Workforce HR · Attendance station",
+        "WorkforcePH HR · Attendance station",
         options,
         Box::new(move |cc| {
             crate::ui::configure_theme(&cc.egui_ctx);
@@ -304,8 +304,8 @@ impl eframe::App for App {
             self.message = "Confirm the pending punch before closing this station.".into();
         }
         egui::CentralPanel::default().show(ui,|ui|{
-   ui.add_space(12.0);ui.heading("Workforce HR · Attendance station");
-   if self.config.is_none()||self.station.is_none(){ui.label("Open the enrolled station from Workforce HR → Attendance → Office stations.");return;}
+   ui.add_space(12.0);ui.heading("WorkforcePH HR · Attendance station");
+   if self.config.is_none()||self.station.is_none(){ui.label("Open the enrolled station from WorkforcePH HR → Attendance → Office stations.");return;}
    if self.grant.is_none(){
     ui.label("An Administrator unlocks this registered office PC for the current session.");ui.label("Administrator email");ui.add(egui::TextEdit::singleline(&mut self.email).desired_width(420.0));ui.label("Password");let p=ui.add(egui::TextEdit::singleline(&mut self.password).password(true).id(egui::Id::unique("kiosk-password")).desired_width(420.0));
     let enter=p.lost_focus()&&ui.input(|i|i.key_pressed(egui::Key::Enter));

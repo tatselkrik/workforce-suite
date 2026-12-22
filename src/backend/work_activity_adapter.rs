@@ -43,7 +43,7 @@ impl CloudClient {
     pub fn station_operation(&mut self, request: &Value) -> Result<Value> {
         ensure!(
             self.product != Some(crate::desktop::Product::Payroll),
-            "Attendance stations belong in Workforce HR."
+            "Attendance stations belong in WorkforcePH HR."
         );
         let access = self.current_access()?;
         ensure!(
@@ -69,7 +69,7 @@ impl CloudClient {
     ) -> Result<crate::work_activity::Context> {
         ensure!(
             self.product != Some(crate::desktop::Product::Payroll),
-            "Work reporting belongs in Workforce HR."
+            "Work reporting belongs in WorkforcePH HR."
         );
         let access = self.current_access()?;
         if access != current.access {

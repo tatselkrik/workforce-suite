@@ -7,7 +7,7 @@ your responsibilities and company settings.
 
 | Application | Use it for |
 | --- | --- |
-| Workforce HR | Employee records, hiring, attendance and leave administration, Development, employee support and HR reports |
+| WorkforcePH HR | Employee records, hiring, attendance and leave administration, Development, employee support and HR reports |
 | Workforce Payroll | Salary setup, pay preparation, independent approval, payslips, payment records and payroll reporting |
 | Workforce Employee for Android | Your own attendance, leave, payslips, service requests, profile and notifications |
 
@@ -44,8 +44,8 @@ Daily reports or Leave list.
 Use the sidebar for workspaces and the circular profile for personal details.
 Workforce Employee shows only your own records, including for staff.
 
-In **Employees → Directory**, browse with **Previous** and **Next**; select a name
-to open its record.
+In **Employees → Directory**, select a row to preview a record. Use the arrows
+to browse, or choose **Close** to return to the list.
 
 In **Notifications → Document expiry**, filter **Overdue**, **Due today** or
 **Next 30 days**. **Open record** opens the exact document. **Back to Notifications**
@@ -53,11 +53,45 @@ retains your filter.
 
 <!-- pagebreak -->
 
+## Preview employee records
+
+In **WorkforcePH HR → Employees → Directory**, select an employee anywhere
+on their row. **Quick view** lets you check details without opening an editor.
+The highlighted row shows which record you are reading.
+
+### Find someone
+
+1. Press **Ctrl+F** and enter a name, employee code or job title.
+2. Adjust status or department to narrow the list. The default status is **Active**.
+3. Open **More filters** for employment type, work location or **Clear filters**. A dot marks an active type or location filter.
+4. Select a row. Use the arrows in **Quick view** to move through that page of results. Use **Previous** or **Next** in the directory to change pages.
+
+On a narrow screen, the preview takes the place of the list. **Close** brings
+the list back at the same position. Changing filters closes the preview.
+
+### Choose what to do next
+
+| To check | Where to look |
+| --- | --- |
+| Assignment | Look for the job title, department, employment type, location and manager. |
+| Annual leave | Read the available balance for the current calendar year. |
+| Contact details | Look for the phone number and personal email when your access permits. |
+| Personnel files | Use the file button or **Employment history** when available. |
+
+Choose **Open & edit record** to make changes if you have personnel access.
+Otherwise, use **Full record** to read the information available to you.
+Opening or closing the preview does not save changes.
+
+For staff with bulk access, **Tools** groups **Bulk update**, **Bulk history**
+and **Missing details**. Use **+ Add employee** to start a new record.
+
+<!-- pagebreak -->
+
 ## Employee records and accounts
 
 ### Open or update an employee
 
-1. In Workforce HR, select **Search** or press **Ctrl+K**. Search by name, employee code or job title.
+1. In WorkforcePH HR, select **Search** or press **Ctrl+K**. Search by name, employee code or job title.
 2. Select a result, or press **Enter** when one result matches. You can also open the record from **Employees**.
 3. Review **Employment**, contact details and emergency contact information. Record department, job title, joining date, employment type, location and **Reports to** where known.
 4. Save the changes. If another user changed the record, refresh and review the latest values before saving again.
@@ -396,7 +430,7 @@ advice, employee archiving and clearance completion do not establish payment.
 
 ### HR reports
 
-In Workforce HR, open **Reports**, choose the period and permitted filters, and
+In WorkforcePH HR, open **Reports**, choose the period and permitted filters, and
 generate the preview. **Last month** selects the full previous calendar month.
 Review attendance and leave summaries, headcount groups or
 workforce trends. Save or select custom columns where available, then export a
@@ -637,7 +671,7 @@ edits first. If you opened the employee through Search, you can then choose
 
 ## Update several employees at once
 
-In **Workforce HR → Employees**, open the directory and choose **Bulk update**.
+In **WorkforcePH HR → Employees**, choose **Directory → Tools → Bulk update**.
 You need permission to edit personnel records. Shift changes also require
 attendance administration access.
 
@@ -679,16 +713,16 @@ starting another update.
 
 ## Review bulk changes and missing details
 
-In **Workforce HR → Employees → Directory**, staff with personnel access can
+In **WorkforcePH HR → Employees → Directory**, staff with personnel access can
 review bulk changes and find gaps in active employee records. Shift history
 also requires attendance administration access.
 
 ### Review or reverse a batch
 
-1. Choose **Bulk history**. Recent batches appear first. Select a field and count to see the reason, who made the change and the employees affected.
+1. Choose **Tools → Bulk history**. Recent batches appear first. Select a field and count to see the reason, who made the change and the employees affected.
 2. Choose **Review reversal**. Read each row from the saved value to the proposed original value. Check the effective date for a shift.
 3. Enter a reason and select **Confirm reversal**. The whole batch must be safe to restore. The original changes remain in history.
-4. Open **Bulk history** again to check the reversal time, staff member and reason.
+4. Open **Tools → Bulk history** again to check the reversal time, staff member and reason.
 
 If the connection drops, choose **Retry same reversal**. To check whether the
 save went through, choose **Discard review and reload**. A second submission of
@@ -702,7 +736,7 @@ cases. A reversal keeps the original history, punches and issued payslips.
 
 ### Find incomplete employee records
 
-Choose **Missing details**. Counts show employees with at least one gap in each
+Choose **Tools → Missing details**. Counts show employees with at least one gap in each
 category. An employee may appear in several categories. The checks are reminders
 and do not prevent saving a record.
 
@@ -722,7 +756,7 @@ whether its terms are current.
 
 ## Plan the week in Calendar
 
-In Workforce HR, select **Calendar** below **Overview**. Dates follow the company
+In WorkforcePH HR, select **Calendar** below **Overview**. Dates follow the company
 time zone. Each item comes from a record you have permission to view.
 
 ### Choose a date

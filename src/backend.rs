@@ -709,7 +709,7 @@ impl CloudClient {
                 Ok("Your saved report views were updated.".into())
             }
             AccountAction::LoadQueueViews { company_id } => {
-                ensure!(self.product != Some(crate::desktop::Product::Payroll), "Queue filters belong in Workforce HR.");
+                ensure!(self.product != Some(crate::desktop::Product::Payroll), "Queue filters belong in WorkforcePH HR.");
                 let access = self.current_access()?;
                 ensure!(access.uses_desktop() && access.company_id == company_id, "Your current staff/company access changed.");
                 let row: crate::queue_views::Preferences = decode(self.account_request(Method::POST,
@@ -721,7 +721,7 @@ impl CloudClient {
                 Ok("Saved queue filters loaded.".into())
             }
             AccountAction::SaveQueueViews(request) => {
-                ensure!(self.product != Some(crate::desktop::Product::Payroll), "Queue filters belong in Workforce HR.");
+                ensure!(self.product != Some(crate::desktop::Product::Payroll), "Queue filters belong in WorkforcePH HR.");
                 let access = self.current_access()?;
                 request.validate(&access)?;
                 let row: crate::queue_views::Preferences = decode(self.account_request(Method::POST,

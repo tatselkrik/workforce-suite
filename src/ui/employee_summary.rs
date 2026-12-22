@@ -77,17 +77,8 @@ struct Summary<'a> {
     can_load: bool,
 }
 
-fn summary<'a>(
-    data: &'a Snapshot,
-    state: &'a services_view::State,
-    employee: Uuid,
-    today: NaiveDate,
-) -> Option<Summary<'a>> {
-    if !search_index::permitted(data, search_index::Target::Employee(employee)) {
-        return None;
-    }
-    let files =
-        (data
+fn file_counts(data: &Snapshot, employee: Uuid, today: NaiveDate) -> Option<Files> {
+    (data
             .access
             .allows(crate::staff_roles::Capability::Personnel)
             && documents::authorize(data, employee).is_ok())
@@ -99,7 +90,23 @@ fn summary<'a>(
                 files.count(d.state, d.details.expires_on, d.details.contract_end, today);
             }
             files
-        });
+        })
+}
+
+pub(super) fn file_label(data: &Snapshot, employee: Uuid) -> Option<String> {
+    file_counts(data, employee, data.company.today()).map(|files| files.label())
+}
+
+fn summary<'a>(
+    data: &'a Snapshot,
+    state: &'a services_view::State,
+    employee: Uuid,
+    today: NaiveDate,
+) -> Option<Summary<'a>> {
+    if !search_index::permitted(data, search_index::Target::Employee(employee)) {
+        return None;
+    }
+    let files = file_counts(data, employee, today);
     let tasks = workspaces::hiring(data).then(|| {
         data.onboarding
             .tasks

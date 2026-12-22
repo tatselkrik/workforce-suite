@@ -26,7 +26,7 @@ Unicode true
   !define APP_MARKER ".payroll-installation"
 !else
   !define APP_ID "io.github.tatselkrik.hrisdesktop"
-  !define APP_NAME "Workforce HR"
+  !define APP_NAME "WorkforcePH HR"
   !define APP_FOLDER "HRIS Desktop"
   !define APP_EXE "HRIS-Desktop.exe"
   !define APP_MARKER ".hris-installation"

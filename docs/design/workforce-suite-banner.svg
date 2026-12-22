@@ -1,28 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="title desc">
   <title id="title">Workforce Suite</title>
-  <desc id="desc">HR operations, payroll and employee self-service. Three focused applications, one company.</desc>
-  <defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#142330"/><stop offset="1" stop-color="#203b46"/></linearGradient></defs>
-  <rect width="1280" height="360" rx="24" fill="url(#bg)"/>
-  <circle cx="1160" cy="30" r="250" fill="#70dccf" opacity=".045"/>
-  <circle cx="1230" cy="345" r="190" fill="#70dccf" opacity=".04"/>
-  <rect x="64" y="58" width="62" height="62" rx="18" fill="#70dccf"/>
-  <path d="M78 76l7 27h7l3-14 4 14h7l7-27h-7l-4 18-4-18h-6l-4 18-4-18z" fill="#15313a"/>
-  <g font-family="Segoe UI, Arial, sans-serif">
-    <text x="148" y="82" font-size="14" font-weight="600" letter-spacing="3" fill="#8ee4d9">WORKFORCE SUITE</text>
-    <text x="148" y="111" font-size="17" fill="#b4c9d2">HR operations · Payroll · Employee self-service</text>
-    <text x="64" y="199" font-size="50" font-weight="650" fill="#f0f7fa">Three focused apps.</text>
-    <text x="64" y="252" font-size="50" font-weight="650" fill="#70dccf">One company, connected.</text>
-    <g font-size="14" font-weight="600" fill="#e3f4f6">
-      <rect x="65" y="292" width="150" height="32" rx="16" fill="#2c4953"/><text x="140" y="313" text-anchor="middle">Workforce HR</text>
-      <rect x="229" y="292" width="183" height="32" rx="16" fill="#2c4953"/><text x="320" y="313" text-anchor="middle">Workforce Payroll</text>
-      <rect x="426" y="292" width="198" height="32" rx="16" fill="#2c4953"/><text x="525" y="313" text-anchor="middle">Workforce Employee</text>
+  <desc id="desc">WorkforcePH HR for Windows, alongside Workforce Payroll and Workforce Employee.</desc>
+  <defs><clipPath id="edge"><rect width="1280" height="320" rx="24"/></clipPath></defs>
+  <g clip-path="url(#edge)">
+    <rect width="1280" height="320" fill="#302963"/>
+    <g transform="translate(668 -18) scale(1.59)"><circle cx="309" cy="137" r="31" fill="#FFD994"/><path d="M0 189L98 148L156 177L230 143L388 186V215H0Z" fill="#4D448D"/><path fill="#66579F" d="M0 189H63V166H99V184H136V144H170V186H235V160H271V122H301V202H327V147H362V168H388V215H0Z"/><path fill="#9787D6" d="M90 211V180H147V211H170V138H207V211H222V116L257 105V211H281V161H334V211Z"/><path fill="#443E83" d="M90 180L107 188V211H90ZM170 138L183 148V211H170ZM222 116L235 124V211H222ZM281 161L294 171V211H281Z"/><g stroke="#E9E0FF" stroke-width="4" stroke-dasharray="4 6"><path d="M191 150V200M200 150V200M244 124V200M251 124V200M303 172V208M314 172V208M325 172V208"/></g><path d="M0 194Q76 169 156 207H269Q337 180 388 190V216H0Z" fill="#45407C"/>
+      <path d="M197 114l6 3 6-4m12-13 6 3 6-4m13 13 5 2 5-4" stroke="#DBCBFF" stroke-width="1.8" stroke-linecap="round" fill="none"/></g>
+    <g transform="translate(62 63)"><rect width="62" height="62" rx="18" fill="#DBCBFF"/><path d="M14 18l7 27h7l3-14 4 14h7l7-27h-7l-4 18-4-18h-6l-4 18-4-18z" fill="#302963"/></g>
+    <g font-family="Segoe UI, Arial, sans-serif">
+      <text x="65" y="43" font-size="14" font-weight="600" letter-spacing="3" fill="#DBCBFF">WORKFORCE SUITE</text>
+      <text x="145" y="113" font-size="54" font-weight="700" fill="#FFFFFF">Workforce<tspan fill="#DBCBFF">PH</tspan></text>
+      <rect x="534" y="73" width="68" height="46" rx="12" fill="#DBCBFF"/>
+      <text x="568" y="105" font-size="25" font-weight="700" fill="#302963" text-anchor="middle">HR</text>
+      <text x="65" y="185" font-size="29" font-weight="600" fill="#FFFFFF">People, time and employee services</text>
+      <text x="65" y="228" font-size="20" fill="#E9E0FF">HR and payroll on Windows. Self-service on Android.</text>
     </g>
-  </g>
-  <g transform="translate(920 108)" fill="none" stroke="#70dccf" stroke-width="2">
-    <rect y="12" width="190" height="134" rx="12" fill="#1b303c"/><path d="M0 47h190M43 47v99" stroke="#355361"/>
-    <rect x="59" y="64" width="36" height="24" rx="5" fill="#264e55" stroke="none"/><rect x="104" y="64" width="36" height="24" rx="5" fill="#264e55" stroke="none"/>
-    <path d="M59 108h106M59 122h84" stroke="#496774"/><path d="M79 147v17m-25 0h50"/>
-    <rect x="152" y="65" width="65" height="127" rx="12" fill="#203b46"/><path d="M175 77h19M176 181h17" stroke-linecap="round"/>
-    <rect x="162" y="96" width="45" height="27" rx="5" fill="#264e55" stroke="none"/><path d="M163 140h42M163 151h31" stroke="#496774"/>
   </g>
 </svg>

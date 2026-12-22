@@ -1,5 +1,7 @@
 mod work_activity_view;
 mod design;
+mod brand;
+mod quick_view;
 mod employee_finder;
 mod employee_summary;
 mod search_index;
@@ -32,7 +34,6 @@ use eframe::egui::{self, Align, Color32, FontId, Frame, Layout, RichText, Stroke
 use std::sync::mpsc;
 use uuid::Uuid;
 
-const NAVY: Color32 = Color32::from_rgb(22, 36, 51);
 const INK: Color32 = Color32::from_rgb(29, 45, 60);
 const MUTED: Color32 = Color32::from_rgb(103, 119, 134);
 const TEAL: Color32 = Color32::from_rgb(0, 123, 112);
@@ -143,6 +144,8 @@ pub struct HrisApp {
     notice: Option<(String, bool)>,
     search: String,
     directory_page: ListPager,
+    quick_view: quick_view::Selection,
+    directory_options: bool,
     employee_status: Option<EmployeeStatus>,
     employee_view: EmployeeView,
     organization: organization_view::State,
@@ -327,9 +330,6 @@ fn accent(ui: &Ui) -> Color32 {
         TEAL
     }
 }
-fn adaptive(ui: &Ui, light: Color32, dark: Color32) -> Color32 {
-    if ui.visuals().dark_mode { dark } else { light }
-}
 
 impl HrisApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
@@ -407,6 +407,8 @@ impl HrisApp {
             search: String::new(),
             employee_status: Some(EmployeeStatus::Active),
             directory_page: ListPager::default(),
+            quick_view: Default::default(),
+            directory_options: false,
             employee_view: EmployeeView::Directory,
             services_state: Default::default(),
             overview_work: Default::default(),
@@ -506,6 +508,7 @@ impl HrisApp {
             match std::env::var("HRIS_PREVIEW_PAGE").as_deref() {
                 Ok("services") => app.page = Page::Services,
                 Ok("employees") => app.page = Page::Employees,
+                Ok("calendar") => app.page = Page::Calendar,
                 Ok("attendance") => app.page = Page::Attendance,
                 Ok("leave") => app.page = Page::Leave,
                 Ok("payroll") => app.page = Page::Payroll,
@@ -660,6 +663,12 @@ impl HrisApp {
             }
             match std::env::var("HRIS_PREVIEW_FORM").as_deref() {
                 Ok("employee") => app.new_employee(),
+                Ok("quick-view") if app.data.mode == Mode::Demo => {
+                    app.quick_view.employee = Some(Uuid::from_u128(101));
+                }
+                Ok("quick-contact") if app.data.mode == Mode::Demo => {
+                    app.quick_view.employee = Some(Uuid::from_u128(103));
+                }
                 Ok("employee-existing") => app.open_employee(Uuid::from_u128(103)),
                 Ok("contacts") | Ok("emergency") => {
                     app.open_contacts(Uuid::from_u128(103));
@@ -1235,6 +1244,7 @@ impl HrisApp {
                         self.leave_state.saving_revision = None;
                     }
                     if self.data.access != data.access || self.data.mode != data.mode {
+                        self.quick_view = Default::default();
                         self.calendar = Default::default();
                         clear_edit_history(ctx, &["calendar-search"]);
                         self.employee_visit = None;
@@ -2207,6 +2217,11 @@ impl HrisApp {
 
     fn sidebar(&mut self, ui: &mut Ui) {
         let compact = ui.available_height() < 600.0;
+        let hr = design::hr(ui.ctx());
+        let rail = hr && ui.available_width() < 100.0;
+        if hr {
+            brand::sidebar_heading(ui, self.company_logo.as_ref(), &self.data.company.name, rail, ui.available_height() < 770.0);
+        } else {
         ui.add_space(if compact { 4.0 } else { 12.0 });
         ui.vertical_centered(|ui| {
             company_logo(
@@ -2234,7 +2249,8 @@ impl HrisApp {
             );
         });
         ui.add_space(if design::enabled(ui.ctx()) {if compact {10.0}else{18.0}}else if compact {14.0}else{28.0});
-        let nav_height = (ui.available_height() - 112.0).max(70.0);
+        }
+        let nav_height = (ui.available_height() - if rail { 82.0 } else {112.0}).max(70.0);
         if self.desktop.product == crate::desktop::Product::Payroll {
             let follow = self.sidebar_last_page != Some(self.page)
                 || self.payroll_sidebar_last_tab != Some(self.payroll_state.tab)
@@ -2272,10 +2288,10 @@ impl HrisApp {
                 .count() as f32;
             let rows = entries.len().max(1) as f32;
             let button_height = ((nav_height
-                - group_count * 25.0
+                - group_count * if rail { 0.0 } else { 25.0 }
                 - (rows - 1.0) * if compact { 3.0 } else { 5.0 })
                 / rows)
-                .clamp(26.0, 38.0);
+                .clamp(if hr { 32.0 } else { 26.0 }, if hr { 40.0 } else { 38.0 });
             let selected_index = entries
                 .iter()
                 .position(|e| e.page == self.page)
@@ -2296,7 +2312,7 @@ impl HrisApp {
                 );
             let selected_offset = (selected_index as f32
                 * (button_height + if compact { 3.0 } else { 5.0 })
-                + preceding_groups as f32 * 30.0
+                + preceding_groups as f32 * if rail {0.0} else {30.0}
                 - nav_height * 0.4)
                 .max(0.0);
             let navigation_scroll = egui::ScrollArea::vertical()
@@ -2313,7 +2329,7 @@ impl HrisApp {
                 for entry in entries {
                     if entry.group != group {
                         group = entry.group;
-                        if let Some(group) = group {
+                        if let Some(group) = group && !rail {
                             ui.add_space(if compact { 6.0 } else { 10.0 });
                             ui.label(
                                 RichText::new(
@@ -2327,8 +2343,8 @@ impl HrisApp {
                                         group.label()
                                     },
                                 )
-                                .size(10.0)
-                                .color(design::palette(ui).secondary)
+                                .size(if hr { 11.0 } else { 10.0 })
+                                .color(if hr { design::LAVENDER } else { design::palette(ui).secondary })
                                 .strong(),
                             );
                         }
@@ -2342,16 +2358,18 @@ impl HrisApp {
         }
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
             ui.add_space(4.0);
+            if !rail {
             ui.label(
                 RichText::new(if self.data.mode == Mode::Demo {
                     "DEMO · NOT SAVED"
                 } else {
                     "CONNECTED"
                 })
-                .color(if design::enabled(ui.ctx()) { accent(ui) } else { Color32::from_rgb(115, 214, 197) })
+                .color(if hr { design::LAVENDER } else { accent(ui) })
                 .size(11.0)
                 .strong(),
             );
+            }
             let name = self
                 .data
                 .own_employee()
@@ -2429,13 +2447,13 @@ impl HrisApp {
             });
         });
         }
-        ui.add_space(14.0);
+        ui.add_space(if self.page == Page::Employees { 3.0 } else { 14.0 });
         self.update_banner(ui);
         let (title, subtitle) = match self.page {
             Page::Calendar => ("Calendar", "Schedules, milestones and deadlines in company time."),
             Page::Overview => (
                 "Overview",
-                "People and work, at a glance.",
+                "Daily priorities, attendance and leave.",
             ),
             Page::Employees => (
                 if self.employee_form.is_some() {
@@ -2462,7 +2480,7 @@ impl HrisApp {
                 } else if self.employee_view == EmployeeView::Relations {
                     "Manage confidential cases and follow-ups."
                 } else {
-                    "Click an employee to open their record."
+                    "Select an employee to preview their record."
                 },
             ),
             Page::Attendance => (
@@ -2551,23 +2569,37 @@ impl HrisApp {
             ),
         };
         let employee_open = self.employee_record_visible();
-        if !employee_open {
-            ui.heading(RichText::new(title).strong());
-            ui.label(RichText::new(subtitle).color(muted(ui)));
-            ui.add_space(12.0);
+        let directory = self.page == Page::Employees && self.employee_view == EmployeeView::Directory
+            && self.bulk.is_none() && self.batch_history.is_none() && self.completeness.is_none();
+        let preview_only = directory && self.quick_view.employee.is_some()
+            && quick_view::stacked(ui.available_width());
+        if !employee_open && !preview_only {
+            if directory && self.data.access.allows(crate::staff_roles::Capability::Personnel) {
+                ui.horizontal(|ui| {
+                    ui.heading(title);
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.add_enabled_ui(!self.busy && !self.has_unsaved_edits(), |ui| {
+                            if primary(ui, "+ Add employee") { self.new_employee(); }
+                        });
+                    });
+                });
+            } else {
+                ui.heading(RichText::new(title).strong());
+            }
+            if !directory {
+                ui.label(RichText::new(subtitle).color(muted(ui)));
+            }
+            ui.add_space(6.0);
         }
         if self.data.mode == Mode::Demo {
-            if employee_open
-                || (self.page == Page::Employees
-                    && self.employee_view == EmployeeView::Organization)
-            {
+            if employee_open || self.page == Page::Employees {
                 ui.label(
                     RichText::new("Demo · Fictional records. Changes reset when the app closes.")
                         .color(accent(ui))
                         .small(),
                 );
             } else {
-                Frame::new().fill(adaptive(ui, Color32::from_rgb(232,243,240), Color32::from_rgb(24,58,54))).corner_radius(8).inner_margin(12).show(ui,|ui| {
+                Frame::new().fill(design::palette(ui).selected).corner_radius(9).inner_margin(egui::Margin::symmetric(12,7)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(RichText::new("Demo workspace · Fictional sample data. Changes reset when the app closes.").color(accent(ui)).size(12.0));
             });
@@ -2599,7 +2631,7 @@ impl HrisApp {
                     });
                 });
         }
-        ui.add_space(12.0);
+        ui.add_space(if self.page == Page::Employees { 2.0 } else { 12.0 });
     }
 
     fn has_unsaved_edits(&self) -> bool {
@@ -2708,7 +2740,7 @@ impl HrisApp {
         let mut apply = false;
         let mut cancel = false;
         let mut open = true;
-        egui::Window::new("Update Workforce HR").collapsible(false).resizable(false).open(&mut open)
+        egui::Window::new("Update WorkforcePH HR").collapsible(false).resizable(false).open(&mut open)
             .anchor(egui::Align2::CENTER_CENTER,[0.0,0.0]).default_width(430.0).show(ctx,|ui| {
                 ui.label(format!("Install version {} and restart HRIS?",update.release.version));
                 ui.label("The download will be verified before installation. Your company connection and logo will be preserved. You will sign in again after restarting.");
@@ -2727,10 +2759,6 @@ impl HrisApp {
     }
 
     fn overview(&mut self, ui: &mut Ui) {
-        self.overview_reviews(ui);
-        ui.add_space(12.0);
-        self.overview_my_work(ui);
-        ui.add_space(12.0);
         let today = self.data.company.today();
         let active = self
             .data
@@ -2772,6 +2800,10 @@ impl HrisApp {
             });
             ui.add_space(12.0);
         }
+        self.overview_reviews(ui);
+        ui.add_space(12.0);
+        self.overview_my_work(ui);
+        ui.add_space(12.0);
         if ui.available_width() >= 940.0 {
             let left=(ui.available_width()-16.0)*0.61;
             let right=ui.available_width()-left-16.0;
@@ -2825,6 +2857,13 @@ impl HrisApp {
             self.performance(ui);
             return;
         }
+        // The compact preview replaces the list and its filters until Close.
+        if self.employee_view == EmployeeView::Directory
+            && quick_view::stacked(ui.available_width()) && self.quick_view.employee.is_some()
+        {
+            self.employee_directory(ui);
+            return;
+        }
         let section_count = usize::from(workspaces::people_directory(&self.data.access))
             + usize::from(workspaces::organization(&self.data))
             + usize::from(workspaces::development(&self.data))
@@ -2858,7 +2897,7 @@ impl HrisApp {
                     ui.selectable_value(&mut self.employee_view,EmployeeView::Relations,"Employee relations");
                 }
             });
-            ui.add_space(10.0);
+            ui.add_space(2.0);
         }
         if self.employee_view == EmployeeView::Benefits { self.benefits(ui);return; }
         if self.employee_view == EmployeeView::Relations {
@@ -2884,81 +2923,89 @@ impl HrisApp {
             self.employment_type_filter,
             self.work_location_filter,
         );
-        let company = self.data.company.id;
-        ui.horizontal_wrapped(|ui| {
-            queue_search(ui.add_sized(
-                [240.0, 36.0],
-                egui::TextEdit::singleline(&mut self.search).hint_text("Name, code or title"),
-            ));
-            egui::ComboBox::from_id_salt("employee_status")
-                .selected_text(self.employee_status.map_or("All statuses", |s| s.label()))
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.employee_status, None, "All statuses");
-                    for status in [EmployeeStatus::Active, EmployeeStatus::Archived] {
-                        ui.selectable_value(
-                            &mut self.employee_status,
-                            Some(status),
-                            status.label(),
-                        );
+        if !search_index::available(&self.data) || !workspaces::people_directory(&self.data.access) {
+            self.quick_view = Default::default();
+            return;
+        }
+        let preview_only = quick_view::stacked(ui.available_width()) && self.quick_view.employee.is_some();
+        if !preview_only {
+            ui.horizontal_wrapped(|ui| {
+                queue_search(ui.add_sized(
+                    [(ui.available_width() - 495.0).clamp(138.0, 228.0), 36.0],
+                    egui::TextEdit::singleline(&mut self.search).hint_text("Name, code or title"),
+                ));
+                egui::ComboBox::from_id_salt("employee_status")
+                    .selected_text(self.employee_status.map_or("All statuses", |s| s.label()))
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut self.employee_status, None, "All statuses");
+                        for status in [EmployeeStatus::Active, EmployeeStatus::Archived] {
+                            ui.selectable_value(
+                                &mut self.employee_status,
+                                Some(status),
+                                status.label(),
+                            );
+                        }
+                    });
+                let departments = self
+                    .data
+                    .employees
+                    .iter()
+                    .filter(|e| search_index::employee_visible(&self.data, e) && !e.department.is_empty())
+                    .map(|e| e.department.as_str())
+                    .collect::<std::collections::BTreeSet<_>>();
+                egui::ComboBox::from_id_salt("department")
+                    .width(165.0)
+                    .truncate()
+                    .selected_text(if self.department.is_empty() {
+                        "All departments"
+                    } else {
+                        &self.department
+                    })
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut self.department, String::new(), "All departments");
+                        for department in departments {
+                            ui.selectable_value(&mut self.department, department.into(), department);
+                        }
+                    });
+                let filtered = self.employment_type_filter != EmploymentFilter::All
+                    || self.work_location_filter != EmploymentFilter::All;
+                let label = if filtered { "More filters •" } else { "More filters" };
+                ui.toggle_value(&mut self.directory_options, label);
+                if crate::bulk::allowed(&self.data) {
+                    ui.menu_button("Tools", |ui| {
+                        ui.set_min_width(150.0);
+                        ui.add_enabled_ui(!self.has_unsaved_edits(), |ui| {
+                            if ui.button("Bulk update").clicked() {
+                                self.bulk = Some(bulk_view::State::new(self));
+                                ui.close();
+                            }
+                            if ui.button("Bulk history").clicked() {
+                                self.batch_history = Some(Default::default());
+                                self.send(Command::BatchHistory(0));
+                                ui.close();
+                            }
+                            if ui.button("Missing details").clicked() {
+                                self.completeness = Some(Default::default());
+                                ui.close();
+                            }
+                        });
+                    });
+                }
+            });
+            if self.directory_options {
+                ui.horizontal_wrapped(|ui| {
+                    employment_filter(ui, EmploymentKind::EmploymentType, &self.data, &mut self.employment_type_filter);
+                    employment_filter(ui, EmploymentKind::WorkLocation, &self.data, &mut self.work_location_filter);
+                    if ui.button("Clear filters").clicked() {
+                        self.search.clear();
+                        self.department.clear();
+                        self.employee_status = Some(EmployeeStatus::Active);
+                        self.employment_type_filter = EmploymentFilter::All;
+                        self.work_location_filter = EmploymentFilter::All;
                     }
                 });
-            let departments = self
-                .data
-                .employees
-                .iter()
-                .filter(|e| e.company_id == company && !e.department.is_empty())
-                .map(|e| e.department.as_str())
-                .collect::<std::collections::BTreeSet<_>>();
-            egui::ComboBox::from_id_salt("department")
-                .width(165.0)
-                .truncate()
-                .selected_text(if self.department.is_empty() {
-                    "All departments"
-                } else {
-                    &self.department
-                })
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.department, String::new(), "All departments");
-                    for department in departments {
-                        ui.selectable_value(&mut self.department, department.into(), department);
-                    }
-                });
-        });
-        ui.horizontal_wrapped(|ui| {
-            employment_filter(
-                ui,
-                EmploymentKind::EmploymentType,
-                &self.data,
-                &mut self.employment_type_filter,
-            );
-            employment_filter(
-                ui,
-                EmploymentKind::WorkLocation,
-                &self.data,
-                &mut self.work_location_filter,
-            );
-            if ui.button("Clear filters").clicked() {
-                self.search.clear();
-                self.department.clear();
-                self.employee_status = Some(EmployeeStatus::Active);
-                self.employment_type_filter = EmploymentFilter::All;
-                self.work_location_filter = EmploymentFilter::All;
             }
-            if crate::bulk::allowed(&self.data)
-                && ui.add_enabled(!self.has_unsaved_edits(), egui::Button::new("Bulk update")).clicked()
-            {
-                self.bulk = Some(bulk_view::State::new(self));
-            }
-            if crate::bulk::allowed(&self.data) {
-                if ui.add_enabled(!self.has_unsaved_edits(), egui::Button::new("Bulk history")).clicked() {
-                    self.batch_history=Some(Default::default());
-                    self.send(Command::BatchHistory(0));
-                }
-                if ui.add_enabled(!self.has_unsaved_edits(), egui::Button::new("Missing details")).clicked() {
-                    self.completeness=Some(Default::default());
-                }
-            }
-        });
+        }
         if previous
             != (
                 self.search.clone(),
@@ -2969,6 +3016,7 @@ impl HrisApp {
             )
         {
             self.directory_page = ListPager::default();
+            self.quick_view = Default::default();
         }
 
         let query = self.search.trim().to_lowercase();
@@ -2977,7 +3025,7 @@ impl HrisApp {
             .data
             .employees
             .iter()
-            .filter(|e| e.company_id == company)
+            .filter(|e| search_index::employee_visible(&self.data, e))
             .inspect(|_| total += 1)
             .filter(|e| {
                 self.employee_status.is_none_or(|s| s == e.status)
@@ -2999,164 +3047,19 @@ impl HrisApp {
                         .contains(&query))
             })
             .collect::<Vec<_>>();
-        let can_edit = self
-            .data
-            .access
-            .allows(crate::staff_roles::Capability::Personnel);
-        let mut add = false;
-        let count = ui
-            .horizontal(|ui| {
-                let label = ui.label(
-                    RichText::new(format!("{} of {total} employees", rows.len())).color(muted(ui)),
-                );
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    add = can_edit && primary(ui, "+ Add employee");
-                });
-                label
-            })
-            .inner;
-        let selected = card(ui, |ui| {
-            self.directory_page.controls(ui, rows.len(), "employees");
-            let page = self.directory_page.range(rows.len());
-            let selected = Self::directory_rows(ui, &self.data, &rows[page], can_edit);
-            if self.directory_page.controls(ui, rows.len(), "employees") {
-                ui.scroll_to_rect(count.rect, Some(Align::Min));
-            }
-            if rows.is_empty() {
-                empty(ui, "No employees match these filters.");
-            }
-            selected
+        if !preview_only && self.directory_page.controls(ui, rows.len(), "employees") {
+            self.quick_view = Default::default();
+        }
+        let page = self.directory_page.range(rows.len());
+        let action = quick_view::directory(ui, &self.data, &rows[page], &mut self.quick_view);
+        ui.horizontal_wrapped(|ui| {
+            ui.small(format!("{} of {total} employees", rows.len()));
+            ui.small("Annual leave reflects the current calendar year.");
         });
-        ui.label(RichText::new("Balances show the current calendar year. Archive employees from Edit to preserve their history.").color(muted(ui)).size(12.0));
-        ui.label(RichText::new("Contacts are managed by HR and administrators. Staff can update their own contacts in Profile.").color(muted(ui)).size(12.0));
-        if add {
-            self.new_employee();
-        } else if let Some(id) = selected {
+        if let Some((id, section)) = action {
             self.open_employee(id);
+            self.contacts_section = section;
         }
-    }
-
-    fn directory_rows(
-        ui: &mut Ui,
-        data: &Snapshot,
-        employees: &[&Employee],
-        can_edit: bool,
-    ) -> Option<Uuid> {
-        let today = data.company.today();
-        let mut selected = None;
-        if ui.available_width() < 960.0 {
-            for employee in employees {
-                ui.push_id(employee.id, |ui| {
-                    ui.separator();
-                    if ui
-                        .add(egui::Button::new(RichText::new(&employee.full_name).strong()).wrap())
-                        .clicked()
-                    {
-                        selected = Some(employee.id);
-                    }
-                    ui.horizontal_wrapped(|ui| {
-                        ui.small(&employee.employee_code);
-                        badge(
-                            ui,
-                            employee.status.label(),
-                            employee.status == EmployeeStatus::Active,
-                        );
-                    });
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(&employee.job_title);
-                        ui.label(&employee.department);
-                    });
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(
-                            EmploymentKind::EmploymentType
-                                .display(data, employee.employment_type_id),
-                        );
-                        ui.label(
-                            EmploymentKind::WorkLocation
-                                .display(data, employee.work_location_id),
-                        );
-                    });
-                    ui.horizontal_wrapped(|ui| {
-                        ui.small(format!("Joined · {}", directory_start(employee)));
-                        ui.small(format!(
-                            "Annual balance · {}",
-                            Self::directory_balance(data, employee, today)
-                        ));
-                        if can_edit && ui.button("Edit").clicked() {
-                            selected = Some(employee.id);
-                        }
-                    });
-                });
-            }
-        } else {
-            egui::ScrollArea::horizontal()
-                .id_salt("employee_table_scroll")
-                .show(ui, |ui| {
-                    egui::Grid::new("employees_grid")
-                        .striped(true)
-                        .spacing([18.0, 16.0])
-                        .show(ui, |ui| {
-                            headers(
-                                ui,
-                                &[
-                                    "CODE",
-                                    "EMPLOYEE",
-                                    "DEPARTMENT",
-                                    "EMPLOYMENT TYPE",
-                                    "WORK LOCATION",
-                                    "JOINED",
-                                    "ANNUAL BALANCE",
-                                    "STATUS",
-                                    "",
-                                ],
-                            );
-                            for employee in employees {
-                                ui.label(
-                                    RichText::new(&employee.employee_code)
-                                        .color(muted(ui))
-                                        .monospace(),
-                                );
-                                ui.vertical(|ui| {
-                                    ui.set_width(180.0);
-                                    if ui
-                                        .link(RichText::new(&employee.full_name).strong())
-                                        .clicked()
-                                    {
-                                        selected = Some(employee.id);
-                                    }
-                                    ui.label(
-                                        RichText::new(&employee.job_title)
-                                            .color(muted(ui))
-                                            .size(12.0),
-                                    );
-                                });
-                                ui.label(&employee.department);
-                                ui.label(
-                                    EmploymentKind::EmploymentType
-                                        .display(data, employee.employment_type_id),
-                                );
-                                ui.label(
-                                    EmploymentKind::WorkLocation
-                                        .display(data, employee.work_location_id),
-                                );
-                                ui.label(directory_start(employee));
-                                ui.label(Self::directory_balance(data, employee, today));
-                                badge(
-                                    ui,
-                                    employee.status.label(),
-                                    employee.status == EmployeeStatus::Active,
-                                );
-                                ui.horizontal(|ui| {
-                                    if can_edit && ui.button("Edit").clicked() {
-                                        selected = Some(employee.id);
-                                    }
-                                });
-                                ui.end_row();
-                            }
-                        });
-                });
-        }
-        selected
     }
 
     fn directory_balance(data: &Snapshot, employee: &Employee, today: NaiveDate) -> String {
@@ -3636,7 +3539,7 @@ impl HrisApp {
         ui.add_space(12.0);
         card(ui, |ui| {
             ui.label(RichText::new("App updates").size(18.0).strong());
-            ui.label(format!("Workforce HR {}", updater::VERSION));
+            ui.label(format!("WorkforcePH HR {}", updater::VERSION));
             ui.label("Updates are checked automatically after a successful sign-in. An available update stays visible until you update or sign out.");
             match &self.update_state {
                 UpdateState::UpToDate => {
@@ -3726,7 +3629,7 @@ impl HrisApp {
         ui.add_space(12.0);
         card(ui, |ui| {
             ui.heading(format!("Workforce Payroll {}", self.desktop.version));
-            ui.label("Company settings and staff responsibilities are managed in Workforce HR.");
+            ui.label("Company settings and staff responsibilities are managed in WorkforcePH HR.");
             ui.label("Payroll uses the same company records. Its updates are installed locally for this prototype.");
         });
     }
@@ -4802,8 +4705,12 @@ impl eframe::App for HrisApp {
                 || self.employee_finder.is_some();
             egui::Panel::left("sidebar")
                 .resizable(false)
-                .exact_size(if design::enabled(ui.ctx()) { if ui.available_width()<1100.0 {212.0}else{224.0} } else { 220.0 })
-                .frame(Frame::new().fill(if design::enabled(ui.ctx()) { design::palette(ui).sidebar } else { NAVY }).inner_margin(if design::enabled(ui.ctx()) { 16 } else { 20 }))
+                .exact_size(if design::hr(ui.ctx()) {
+                    if ui.available_width() < 1070.0 { 72.0 } else { 216.0 }
+                } else if ui.available_width() < 1100.0 { 212.0 } else { 224.0 })
+                .frame(Frame::new().fill(design::palette(ui).sidebar).inner_margin(
+                    if design::hr(ui.ctx()) { if ui.available_width()<1070.0 {10} else {12} } else {16}
+                ))
                 .show(ui, |ui| {
                     ui.add_enabled_ui(
                         !self.busy
@@ -5156,8 +5063,11 @@ fn company_fields_equal(a: &Company, b: &Company) -> bool {
 
 fn company_logo(ui: &mut Ui, texture: Option<&egui::TextureHandle>, name: &str, size: f32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), egui::Sense::hover());
+    if design::hr(ui.ctx()) && texture.is_none() {
+        ui.painter().circle_filled(rect.center(),size/2.0,design::palette(ui).selected);
+    }
     ui.painter()
-        .circle_stroke(rect.center(), size / 2.0 - 2.0, Stroke::new(1.5, if design::enabled(ui.ctx()) { accent(ui) } else { TEAL }));
+        .circle_stroke(rect.center(), size / 2.0 - 2.0, Stroke::new(1.5, if design::hr(ui.ctx()) {design::LAVENDER} else { accent(ui) }));
     if let Some(texture) = texture {
         ui.painter().image(
             texture.id(),
@@ -5171,7 +5081,7 @@ fn company_logo(ui: &mut Ui, texture: Option<&egui::TextureHandle>, name: &str, 
             egui::Align2::CENTER_CENTER,
             branding::initials(name),
             FontId::proportional(size * 0.34),
-            if ui.visuals().dark_mode {
+            if design::hr(ui.ctx()) { accent(ui) } else if ui.visuals().dark_mode {
                 Color32::from_rgb(222, 242, 237)
             } else {
                 TEAL
@@ -5567,7 +5477,9 @@ fn sign_in_layout_for(
     contents: impl FnOnce(&mut Ui),
 ) -> egui::Rect {
     ui.horizontal(|ui| {
-        if !company_name.is_empty() {
+        if app.product == crate::desktop::Product::Hris {
+            brand::wordmark(ui, false);
+        } else if !company_name.is_empty() {
             ui.label(RichText::new(app.product.name()).color(muted(ui)).small());
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -5578,11 +5490,14 @@ fn sign_in_layout_for(
             );
         });
     });
-    let compact_payroll = app.product == crate::desktop::Product::Payroll && ui.available_height() < 600.0;
-    ui.vertical_centered(|ui| {
-        ui.add_space(if compact_payroll { 8.0 } else { 12.0 });
+    let compact_sign_in = ui.available_height() < 600.0;
+    if app.product == crate::desktop::Product::Hris && !compact_sign_in {
+        ui.add_space(26.0);
+    }
+    let form = ui.vertical_centered(|ui| {
+        ui.add_space(if compact_sign_in { 8.0 } else { 12.0 });
         if logo.is_some() || !company_name.is_empty() {
-            company_logo(ui, logo, company_name, if compact_payroll { 48.0 } else { 64.0 });
+            company_logo(ui, logo, company_name, if compact_sign_in { 48.0 } else { 64.0 });
             ui.add_space(4.0);
         }
         ui.heading(
@@ -5594,7 +5509,7 @@ fn sign_in_layout_for(
             .size(22.0)
             .strong(),
         );
-        ui.add_space(if compact_payroll { 8.0 } else { 12.0 });
+        ui.add_space(if compact_sign_in { 8.0 } else { 12.0 });
         Frame::new()
             .fill(ui.visuals().window_fill)
             .stroke(Stroke::new(
@@ -5602,7 +5517,7 @@ fn sign_in_layout_for(
                 ui.visuals().widgets.noninteractive.bg_stroke.color,
             ))
             .corner_radius(12)
-            .inner_margin(if compact_payroll { 24 } else { 28 })
+            .inner_margin(if compact_sign_in { 24 } else { 28 })
             .show(ui, |ui| {
                 ui.set_width(ui.available_width().min(420.0));
                 ui.with_layout(Layout::top_down(Align::Min), contents);
@@ -5610,7 +5525,12 @@ fn sign_in_layout_for(
             .response
             .rect
     })
-    .inner
+    .inner;
+    if app.product == crate::desktop::Product::Hris && ui.available_height() > 120.0 {
+        ui.add_space(ui.available_height() - 110.0);
+        brand::skyline(ui, 96.0);
+    }
+    form
 }
 
 fn sync_account_drafts(
@@ -5671,7 +5591,7 @@ fn login_controls(ui: &mut Ui, email: &mut String, password: &mut String, enable
                     || password_response.lost_focus());
             ui.add_space(8.0);
             let clicked = if design::enabled(ui.ctx()) {
-                ui.add_sized([ui.available_width(),36.0],egui::Button::new(RichText::new("Sign in").font(design::semibold(14.0)).color(Color32::WHITE)).fill(Color32::from_rgb(0,116,124)).stroke(Stroke::NONE).corner_radius(7)).clicked()
+                ui.add_sized([ui.available_width(),36.0],egui::Button::new(RichText::new("Sign in").font(design::semibold(14.0)).color(Color32::WHITE)).fill(design::button_color(ui)).stroke(Stroke::NONE).corner_radius(7)).clicked()
             } else { primary(ui,"Sign in") };
             clicked || enter
         })
@@ -5712,6 +5632,13 @@ fn profile_link(
             Stroke::new(1.5, if design::enabled(ui.ctx()) { accent(ui) } else { Color32::WHITE }),
             egui::StrokeKind::Inside,
         );
+    }
+    if rect.width() < 100.0 {
+        let mut contents = ui.new_child(egui::UiBuilder::new()
+            .max_rect(egui::Rect::from_center_size(rect.center(), Vec2::splat(38.0))));
+        avatar(&mut contents, texture, name, 38.0);
+        return response.on_hover_text(format!("{name} · {role} · Open profile"))
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
     }
     let mut contents = ui.new_child(
         egui::UiBuilder::new()
@@ -6166,8 +6093,8 @@ fn card<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
             1.0,
             ui.visuals().widgets.noninteractive.bg_stroke.color,
         ))
-        .corner_radius(12)
-        .inner_margin(18)
+        .corner_radius(if design::hr(ui.ctx()) {14} else {12})
+        .inner_margin(if design::hr(ui.ctx()) {20} else {18})
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             contents(ui)
@@ -6178,9 +6105,10 @@ fn card<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
 fn primary(ui: &mut Ui, label: &str) -> bool {
     ui.add(
         egui::Button::new(RichText::new(label).color(Color32::WHITE).strong())
-            .fill(if design::enabled(ui.ctx()) {Color32::from_rgb(0,116,124)}else{TEAL})
+            .fill(design::button_color(ui))
+            .min_size(Vec2::new(0.0, if design::hr(ui.ctx()) { 42.0 } else { 0.0 }))
             .stroke(Stroke::NONE)
-            .corner_radius(7),
+            .corner_radius(if design::hr(ui.ctx()) { 9 } else { 7 }),
     )
     .clicked()
 }

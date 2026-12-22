@@ -48,7 +48,7 @@ fn finder_dialog(
         let width = (ctx.content_rect().width() - 72.0).clamp(240.0, 520.0);
         ui.set_width(width);
         ui.horizontal(|ui| {
-            ui.heading("Search Workforce HR");
+            ui.heading("Search WorkforcePH HR");
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui.button("Close").clicked() {
                     ui.close();

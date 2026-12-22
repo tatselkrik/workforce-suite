@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/release-1.0.0--beta.1-007b83?style=flat-square" alt="Release 1.0.0-beta.1">
+  <img src="https://img.shields.io/badge/HR%20source-1.0.0--beta.32-5E48AC?style=flat-square" alt="HR source 1.0.0-beta.32">
   <img src="https://img.shields.io/badge/desktop-Windows-2474ab?style=flat-square" alt="Windows desktop">
   <img src="https://img.shields.io/badge/employee-Android%208%2B-3b8067?style=flat-square" alt="Android 8 and later">
   <img src="https://img.shields.io/badge/core-Rust-a75b40?style=flat-square" alt="Shared Rust core">
@@ -23,15 +23,15 @@
   <a href="#documentation">Documentation</a>
 </p>
 
-![Workforce HR overview in the light theme, using fictional demonstration records](docs/screenshots/workforce-beta1/hr-overview.png)
+![WorkforcePH HR overview in the light theme, using fictional demonstration records](docs/screenshots/workforceph-hr/hr-overview.png)
 
-<p align="center"><sub>Actual native application preview · Fictional demonstration data · Teal light and charcoal dark themes</sub></p>
+<p align="center"><sub>Actual native application preview · Fictional demonstration data · Light and dark themes</sub></p>
 
 ## The apps
 
-| Application | For | Workspace | Current release |
+| Application | For | Workspace | Source |
 | --- | --- | --- | --- |
-| **Workforce HR** | Administrators, HR staff and assigned managers | People, hiring, time and leave, employee services, development and reporting | [1.0.0-beta.1 · Source](https://github.com/tatselkrik/workforce-suite/releases/tag/hr-v1.0.0-beta.1) |
+| **WorkforcePH HR** | Administrators, HR staff and assigned managers | People, hiring, time and leave, employee services, development and reporting | [1.0.0-beta.32 · Current tree](Cargo.toml) |
 | **Workforce Payroll** | Payroll Officers and Administrators | Pay preparation, independent approval, payslips, receipts and statutory review | [1.0.0-beta.1 · Source](https://github.com/tatselkrik/workforce-suite/releases/tag/payroll-v1.0.0-beta.1) |
 | **Workforce Employee** | Employees, including staff viewing their own records | Attendance, leave, approved payslips, requests, profile and device alerts | [1.0.0-beta.2 · Source](https://github.com/tatselkrik/workforce-suite/releases/tag/employee-v1.0.0-beta.2) |
 
@@ -55,23 +55,25 @@ Access is enforced through protected server permissions. Confidential cases, pay
 
 ## Application tour
 
-These app previews use **fictional demonstration data**. [View the screenshot gallery](docs/screenshots/workforce-beta1/README.md).
+These app previews use **fictional demonstration data**.
 
-### Workforce HR
+### WorkforcePH HR
 
-An overview of current work leads into employee records and focused HR workspaces. Company branding stays separate from the application name.
+Select a row in **Employees → Directory** to check the employee’s role, manager, location and annual leave balance. Use the arrows to compare records without leaving your results. Staff with personnel access can open the editor, documents or employment history from the same panel.
+
+![WorkforcePH HR showing Jamie Santos in Quick view beside the employee directory](docs/screenshots/workforceph-hr/hr-quick.png)
 
 <details>
-<summary><strong>Employee directory — records, organization and development</strong></summary>
+<summary><strong>Employee directory and filters</strong></summary>
 
-![Workforce HR employee directory, filters and focused tabs](docs/screenshots/workforce-beta1/hr-employees.png)
+![WorkforcePH HR employee directory, filters and Tools menu](docs/screenshots/workforceph-hr/hr-employees.png)
 
 </details>
 
 <details>
 <summary><strong>Company sign-in — existing account and familiar branding</strong></summary>
 
-![Workforce HR sign-in with circular company branding and beta version](docs/screenshots/workforce-beta1/hr-signin.png)
+![WorkforcePH HR sign-in with circular company branding and beta version](docs/screenshots/workforceph-hr/hr-signin.png)
 
 </details>
 
@@ -115,10 +117,10 @@ The Android app connects directly to the company's backend. Staff accounts recei
 ## A consistent experience
 
 - **Focused applications:** HR operations, payroll administration and employee self-service each have their own app.
-- **Consistent appearance:** teal light and charcoal dark themes across the three applications.
+- **Desktop navigation** adapts to the window. WorkforcePH HR uses an indigo sidebar with a lavender selection and switches to an icon rail in narrow windows.
 - **Shared company records:** the three apps use the same company deployment, with permissions enforced for each workflow.
 
-Workforce HR and Payroll are at `1.0.0-beta.1`; Workforce Employee is at `1.0.0-beta.2`.
+The current HR source is **1.0.0-beta.32**. The [HR beta.1 release](https://github.com/tatselkrik/workforce-suite/releases/tag/hr-v1.0.0-beta.1) is an earlier snapshot.
 
 ## Installation and updates
 
@@ -132,7 +134,7 @@ Users sign in to their company account without an in-app database chooser.
 
 ```mermaid
 flowchart LR
-    HR["Workforce HR<br/>Windows desktop"] --> Company[("Company Supabase<br/>Auth · protected data · files")]
+    HR["WorkforcePH HR<br/>Windows desktop"] --> Company[("Company Supabase<br/>Auth · protected data · files")]
     Payroll["Workforce Payroll<br/>Windows desktop"] --> Company
     Employee["Workforce Employee<br/>Android + own-record Rust service"] --> Company
     Alerts["Firebase Cloud Messaging<br/>Generic device alerts"] --> Employee
@@ -146,7 +148,7 @@ The repository keeps the established source layout and pinned lockfiles:
 
 ```text
 workforce-suite/
-├── src/                 Workforce HR and shared Rust implementation
+├── src/                 WorkforcePH HR and shared Rust implementation
 ├── payroll-desktop/     Workforce Payroll executable
 ├── employee-android/    Android shell, lifecycle and Rust bridge
 ├── employee-portal/     Shared own-record service library for Android

@@ -18,6 +18,11 @@ fn fixture() -> (DemoStore, Uuid, Uuid, Uuid) {
     let run = Uuid::new_v4();
     let a = Uuid::new_v4();
     let b = Uuid::new_v4();
+    // Both recipients must already be employed in the fixed May 2026 period.
+    // Demo hire dates move with the clock.
+    for employee in &mut s.data.employees[1..=2] {
+        employee.joined_on = Some("2026-01-01".parse().unwrap());
+    }
     let employees = [s.data.employees[1].id, s.data.employees[2].id];
     for employee in employees {
         apply(

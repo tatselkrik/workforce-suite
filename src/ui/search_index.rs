@@ -36,7 +36,7 @@ fn applicants_visible(data: &Snapshot) -> bool {
         && hiring::authorize(&data.access, data).is_ok()
 }
 
-fn employee_visible(data: &Snapshot, employee: &crate::domain::Employee) -> bool {
+pub(super) fn employee_visible(data: &Snapshot, employee: &crate::domain::Employee) -> bool {
     workspaces::people_directory(&data.access)
         && employee.company_id == data.company.id
         && data.access.can_read_operational_employee(employee)

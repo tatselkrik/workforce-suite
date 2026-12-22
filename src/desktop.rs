@@ -24,7 +24,7 @@ impl Product {
     }
     pub const fn name(self) -> &'static str {
         match self {
-            Self::Hris => "Workforce HR",
+            Self::Hris => "WorkforcePH HR",
             Self::Payroll => "Workforce Payroll",
         }
     }
@@ -387,7 +387,7 @@ mod installation_tests {
     use super::*;
     #[test]
     fn workforce_display_names_preserve_deployed_namespaces() {
-        assert_eq!(Product::Hris.name(), "Workforce HR");
+        assert_eq!(Product::Hris.name(), "WorkforcePH HR");
         assert_eq!(Product::Payroll.name(), "Workforce Payroll");
         assert_eq!(Product::Hris.installation_folder(), "HRIS Desktop");
         assert_eq!(Product::Payroll.installation_folder(), "Payroll Desktop");

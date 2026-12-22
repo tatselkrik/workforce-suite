@@ -194,13 +194,60 @@ impl Palette {
         }
     }
 }
+pub(super) const INDIGO: Color32 = Color32::from_rgb(48, 41, 99);
+pub(super) const LAVENDER: Color32 = Color32::from_rgb(219, 203, 255);
+pub(super) const PURPLE: Color32 = Color32::from_rgb(94, 72, 172);
+
+impl Palette {
+    fn hr(dark: bool) -> Self {
+        let base = Self::for_dark(dark);
+        if dark {
+            Self {
+                page: Color32::from_rgb(20, 19, 34),
+                sidebar: INDIGO,
+                surface: Color32::from_rgb(33, 32, 51),
+                input: Color32::from_rgb(41, 39, 63),
+                text: Color32::from_rgb(244, 242, 252),
+                secondary: Color32::from_rgb(191, 187, 211),
+                border: Color32::from_rgb(66, 63, 92),
+                accent: LAVENDER,
+                selected: Color32::from_rgb(65, 54, 104),
+                hover: Color32::from_rgb(50, 46, 79),
+                ..base
+            }
+        } else {
+            Self {
+                page: Color32::from_rgb(247, 246, 251),
+                sidebar: INDIGO,
+                input: Color32::from_rgb(251, 250, 254),
+                text: Color32::from_rgb(35, 31, 64),
+                secondary: Color32::from_rgb(95, 91, 119),
+                border: Color32::from_rgb(221, 219, 234),
+                accent: PURPLE,
+                selected: Color32::from_rgb(235, 229, 255),
+                hover: Color32::from_rgb(241, 238, 252),
+                ..base
+            }
+        }
+    }
+}
+
+pub(super) fn hr(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(egui::Id::unique("workforceph-hr"))).unwrap_or(false)
+}
+
+pub(super) fn button_color(ui: &Ui) -> Color32 {
+    if hr(ui.ctx()) { PURPLE } else { Color32::from_rgb(0, 116, 124) }
+}
+
 const KEY: &str = "hris-design-v1";
 pub(super) fn enabled(ctx: &egui::Context) -> bool {
     ctx.data(|data| data.get_temp::<bool>(egui::Id::unique(KEY)))
         .unwrap_or(false)
 }
 pub(super) fn palette(ui: &Ui) -> Palette {
-    Palette::for_dark(ui.visuals().dark_mode)
+    let dark = ui.visuals().dark_mode;
+    if hr(ui.ctx()) { Palette::hr(dark) } else { Palette::for_dark(dark) }
 }
 pub(super) fn apply(ctx: &egui::Context, product: crate::desktop::Product) {
     let active = matches!(
@@ -208,19 +255,22 @@ pub(super) fn apply(ctx: &egui::Context, product: crate::desktop::Product) {
         crate::desktop::Product::Hris | crate::desktop::Product::Payroll
     );
     ctx.data_mut(|data| data.insert_temp(egui::Id::unique(KEY), active));
+    let is_hr = product == crate::desktop::Product::Hris;
+    ctx.data_mut(|data| data.insert_temp(egui::Id::unique("workforceph-hr"), is_hr));
     if !active {
         ctx.set_fonts(egui::FontDefinitions::default());
         return;
     }
     ctx.set_fonts(native_fonts());
     for theme in [egui::Theme::Light, egui::Theme::Dark] {
-        let p = Palette::for_dark(theme == egui::Theme::Dark);
+        let dark = theme == egui::Theme::Dark;
+        let p = if is_hr { Palette::hr(dark) } else { Palette::for_dark(dark) };
         ctx.style_mut_of(theme, |style| {
             let v = &mut style.visuals;
             v.panel_fill = p.page;
             v.window_fill = p.surface;
             v.extreme_bg_color = p.input;
-            v.faint_bg_color = if theme == egui::Theme::Dark {
+            v.faint_bg_color = if is_hr { p.input } else if theme == egui::Theme::Dark {
                 Color32::from_rgb(33, 49, 63)
             } else {
                 Color32::from_rgb(245, 249, 250)
@@ -260,7 +310,7 @@ pub(super) fn apply(ctx: &egui::Context, product: crate::desktop::Product) {
                 &mut v.widgets.active,
                 &mut v.widgets.open,
             ] {
-                w.corner_radius = egui::CornerRadius::same(7);
+                w.corner_radius = egui::CornerRadius::same(if is_hr { 9 } else { 7 });
             }
             style
                 .text_styles
@@ -471,47 +521,53 @@ pub(super) fn nav_item_with_rect(
         info.selected = Some(selected);
         info
     });
+    let is_hr = hr(ui.ctx());
+    let rail = is_hr && rect.width() < 100.0;
+    let color = match (is_hr, selected) {
+        (true, true) => INDIGO,
+        (true, false) => Color32::from_rgb(239, 235, 255),
+        (false, true) => p.accent,
+        (false, false) => p.text,
+    };
     if selected || response.hovered() {
-        ui.painter()
-            .rect_filled(rect, 7, if selected { p.selected } else { p.hover });
+        let fill = match (is_hr, selected) {
+            (true, true) => LAVENDER,
+            (true, false) => Color32::from_rgb(70, 60, 134),
+            (false, true) => p.selected,
+            (false, false) => p.hover,
+        };
+        ui.painter().rect_filled(rect, if is_hr { 9 } else { 7 }, fill);
     }
-    if selected {
+    if selected && !is_hr {
         ui.painter().rect_filled(
             egui::Rect::from_min_size(
                 egui::pos2(rect.left(), rect.top() + 7.0),
                 egui::vec2(2.5, rect.height() - 14.0),
-            ),
-            2,
-            p.accent,
+            ), 2, p.accent,
         );
     }
     if response.has_focus() {
         ui.painter().rect_stroke(
-            rect.shrink(1.0),
-            7,
-            Stroke::new(1.5, p.accent),
+            rect.shrink(1.0), if is_hr { 9 } else { 7 },
+            if is_hr { Stroke::new(2.0, color) } else { Stroke::new(1.5, p.accent) },
             egui::StrokeKind::Inside,
         );
     }
-    let color = if selected { p.accent } else { p.text };
-    icon(
-        ui,
-        page,
-        egui::Rect::from_center_size(
-            egui::pos2(rect.left() + 21.0, rect.center().y),
-            egui::vec2(17.0, 17.0),
-        ),
-        color,
-    );
-    let mut child = ui.new_child(
-        egui::UiBuilder::new()
-            .max_rect(egui::Rect::from_min_max(
-                egui::pos2(rect.left() + 41.0, rect.top()),
-                egui::pos2(rect.right() - 8.0, rect.bottom()),
-            ))
-            .layout(Layout::left_to_right(Align::Center)),
-    );
-    child.add(egui::Label::new(RichText::new(label).size(14.0).color(color)).truncate());
+    let center = if rail { rect.center() } else { egui::pos2(rect.left() + 21.0, rect.center().y) };
+    icon(ui, page, egui::Rect::from_center_size(center, Vec2::splat(if is_hr {19.0} else {17.0})), color);
+    if !rail {
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(egui::Rect::from_min_max(
+                    egui::pos2(rect.left() + 41.0, rect.top()),
+                    egui::pos2(rect.right() - if is_hr { 5.0 } else { 8.0 }, rect.bottom()),
+                ))
+                .layout(Layout::left_to_right(Align::Center)),
+        );
+        let mut text = RichText::new(label).size(14.0).color(color);
+        if selected && is_hr { text = text.font(semibold(14.0)); }
+        child.add(egui::Label::new(text).truncate().selectable(false).sense(egui::Sense::hover()));
+    }
     if response.gained_focus() {
         ui.scroll_to_rect(rect, Some(Align::Center));
     }
@@ -741,21 +797,22 @@ mod tests {
         }
     }
     #[test]
-    fn payroll_uses_the_approved_hris_theme_without_changing_hris_configuration() {
+    fn desktop_themes_are_independent_and_hr_text_is_readable() {
         let hris = egui::Context::default();
         super::super::configure_theme_for(&hris, crate::desktop::Product::Hris);
         let payroll = egui::Context::default();
         super::super::configure_theme_for(&payroll, crate::desktop::Product::Payroll);
-        assert!(enabled(&hris) && enabled(&payroll));
+        assert!(hr(&hris) && !hr(&payroll));
         for theme in [egui::Theme::Light, egui::Theme::Dark] {
-            let actual = payroll.style_of(theme);
-            let mut expected = (*hris.style_of(theme)).clone();
-            // Separate Contexts allocate distinct default number formatter callbacks.
-            expected.number_formatter = actual.number_formatter.clone();
-            assert_eq!(*actual, expected);
-            let palette = Palette::for_dark(theme == egui::Theme::Dark);
-            assert_eq!(hris.style_of(theme).visuals.panel_fill, palette.page);
-            assert_eq!(hris.style_of(theme).visuals.text_color(), palette.text);
+            let dark = theme == egui::Theme::Dark;
+            let p = Palette::hr(dark);
+            assert_eq!(payroll.style_of(theme).visuals.panel_fill, Palette::for_dark(dark).page);
+            assert_eq!(hris.style_of(theme).visuals.panel_fill, p.page);
+            for (fg,bg) in [(p.text,p.surface), (p.text,p.page), (p.secondary,p.page),
+                (p.secondary,p.surface), (p.accent,p.selected), (p.accent,p.surface),
+                (LAVENDER,p.sidebar), (Color32::WHITE,PURPLE)] {
+                assert!(contrast(fg,bg) >= 4.5);
+            }
         }
     }
     #[test]
@@ -857,14 +914,16 @@ impl HrisApp {
     pub(super) fn design_toolbar(&mut self, ui: &mut Ui) {
         self.notification_state
             .for_product(&self.data, self.desktop.product);
-        let compact_width = if self.employee_finder_available() { 820.0 } else { 660.0 };
+        let compact_width = if self.employee_finder_available() { 850.0 } else { 660.0 };
         let compact = ui.available_width() < compact_width;
         ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(self.header_page_label())
-                    .size(12.0)
-                    .color(muted(ui)),
-            );
+            if hr(ui.ctx()) {
+                brand::symbol(ui, 23.0);
+                ui.label(RichText::new("HR").font(semibold(13.0)).color(accent(ui)));
+                ui.weak("/");
+            }
+            ui.add(egui::Label::new(RichText::new(self.header_page_label())
+                .size(if hr(ui.ctx()) { 13.0 } else { 12.0 }).color(muted(ui))).truncate());
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.label(
                     RichText::new(format!("v{}", self.desktop.version))
@@ -889,7 +948,7 @@ impl HrisApp {
     fn design_tools(&mut self, ui: &mut Ui) {
         if self.busy {
             ui.spinner();
-            ui.label(RichText::new("Working…").small().color(muted(ui)));
+            if !hr(ui.ctx()) { ui.label(RichText::new("Working…").small().color(muted(ui))); }
         } else if ui
             .add(egui::Button::new(RichText::new("Refresh").size(12.0)))
             .clicked()
