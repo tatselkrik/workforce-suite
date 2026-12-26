@@ -1,6 +1,6 @@
-# Workforce Suite
+# WorkforcePH
 
-This is the public source repository for Workforce HR, Workforce Payroll and
+This is the public source repository for WorkforcePH HR, Workforce Payroll and
 Workforce Employee for Android. Private company deployments stay local, outside
 Git. Do not create a second remote for private files or publish configured builds.
 
@@ -48,7 +48,7 @@ Never infer permission for transfers, filings, providers, purchases or billing.
 
 ## Public Git and releases
 
-The single remote repository is `workforce-suite`. Verified source changes are
+The single remote repository is `workforceph`. Verified source changes are
 committed and pushed there. Run `node tools/public-source-check.mjs --history`
 before publication; review screenshots and relevant history as well as current
 files. Profiles, Firebase configuration, secrets, signing keys, company files,

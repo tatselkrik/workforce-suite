@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="docs/design/workforce-suite-banner.svg" alt="Workforce Suite — HR operations, payroll and employee self-service" width="100%">
+  <img src="docs/design/workforce-suite-banner.svg" alt="WorkforcePH — HR operations, payroll and employee self-service" width="100%">
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/HR%20source-1.0.0--beta.32-5E48AC?style=flat-square" alt="HR source 1.0.0-beta.32">
+  <img src="https://img.shields.io/badge/HR%20source-1.0.0--beta.33-5E48AC?style=flat-square" alt="HR source 1.0.0-beta.33">
   <img src="https://img.shields.io/badge/desktop-Windows-2474ab?style=flat-square" alt="Windows desktop">
   <img src="https://img.shields.io/badge/employee-Android%208%2B-3b8067?style=flat-square" alt="Android 8 and later">
   <img src="https://img.shields.io/badge/core-Rust-a75b40?style=flat-square" alt="Shared Rust core">
@@ -31,9 +31,9 @@
 
 | Application | For | Workspace | Source |
 | --- | --- | --- | --- |
-| **WorkforcePH HR** | Administrators, HR staff and assigned managers | People, hiring, time and leave, employee services, development and reporting | [1.0.0-beta.32 · Current tree](Cargo.toml) |
-| **Workforce Payroll** | Payroll Officers and Administrators | Pay preparation, independent approval, payslips, receipts and statutory review | [1.0.0-beta.1 · Source](https://github.com/tatselkrik/workforce-suite/releases/tag/payroll-v1.0.0-beta.1) |
-| **Workforce Employee** | Employees, including staff viewing their own records | Attendance, leave, approved payslips, requests, profile and device alerts | [1.0.0-beta.2 · Source](https://github.com/tatselkrik/workforce-suite/releases/tag/employee-v1.0.0-beta.2) |
+| **WorkforcePH HR** | Administrators, HR staff and assigned managers | People, hiring, time and leave, employee services, development and reporting | [1.0.0-beta.33 · Source](https://github.com/tatselkrik/workforceph/releases/tag/hr-v1.0.0-beta.33) |
+| **Workforce Payroll** | Payroll Officers and Administrators | Pay preparation, independent approval, payslips, receipts and statutory review | [1.0.0-beta.1 · Source](https://github.com/tatselkrik/workforceph/releases/tag/payroll-v1.0.0-beta.1) |
+| **Workforce Employee** | Employees, including staff viewing their own records | Attendance, leave, approved payslips, requests, profile and device alerts | [1.0.0-beta.2 · Source](https://github.com/tatselkrik/workforceph/releases/tag/employee-v1.0.0-beta.2) |
 
 Each company installation uses its own packaged Supabase configuration. Users sign in to their company account without selecting a database or company. The three apps share that deployment; a different company receives a separate deployment.
 
@@ -61,10 +61,14 @@ These app previews use **fictional demonstration data**.
 
 Select a row in **Employees → Directory** to check the employee’s role, manager, location and annual leave balance. Use the arrows to compare records without leaving your results. Staff with personnel access can open the editor, documents or employment history from the same panel.
 
+Pin employees you return to often, or use **Recent** to pick up where you left off. Press **Ctrl+K** to see up to five shortcuts from any HR workspace before typing a search.
+
 ![WorkforcePH HR showing Jamie Santos in Quick view beside the employee directory](docs/screenshots/workforceph-hr/hr-quick.png)
 
 <details>
-<summary><strong>Employee directory and filters</strong></summary>
+<summary><strong>Pinned employees and directory filters</strong></summary>
+
+![Pinned employees in WorkforcePH HR](docs/screenshots/workforceph-hr/hr-pinned.png)
 
 ![WorkforcePH HR employee directory, filters and Tools menu](docs/screenshots/workforceph-hr/hr-employees.png)
 
@@ -120,7 +124,7 @@ The Android app connects directly to the company's backend. Staff accounts recei
 - **Desktop navigation** adapts to the window. WorkforcePH HR uses an indigo sidebar with a lavender selection and switches to an icon rail in narrow windows.
 - **Shared company records:** the three apps use the same company deployment, with permissions enforced for each workflow.
 
-The current HR source is **1.0.0-beta.32**. The [HR beta.1 release](https://github.com/tatselkrik/workforce-suite/releases/tag/hr-v1.0.0-beta.1) is an earlier snapshot.
+The current HR source is **1.0.0-beta.33**. The [HR release notes](https://github.com/tatselkrik/workforceph/releases/tag/hr-v1.0.0-beta.33) describe the latest directory changes.
 
 ## Installation and updates
 
@@ -147,7 +151,7 @@ The desktop apps share Rust domain and financial code. Workforce Employee embeds
 The repository keeps the established source layout and pinned lockfiles:
 
 ```text
-workforce-suite/
+workforceph/
 ├── src/                 WorkforcePH HR and shared Rust implementation
 ├── payroll-desktop/     Workforce Payroll executable
 ├── employee-android/    Android shell, lifecycle and Rust bridge
@@ -188,4 +192,4 @@ The workflow checks public source, employee-service behaviour, native builds and
 | Android notifications | [Protected push pipeline](docs/ANDROID-PUSH.md) |
 | Screenshot provenance | [Reviewed gallery](docs/screenshots/workforce-beta1/README.md) |
 
-<p align="center"><sub>Workforce Suite · Public source, company-specific deployments · Built with Rust</sub></p>
+<p align="center"><sub>WorkforcePH · Public source, company-specific deployments · Built with Rust</sub></p>

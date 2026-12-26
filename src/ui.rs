@@ -2,6 +2,7 @@ mod work_activity_view;
 mod design;
 mod brand;
 mod quick_view;
+mod shortcuts;
 mod employee_finder;
 mod employee_summary;
 mod search_index;
@@ -145,6 +146,7 @@ pub struct HrisApp {
     search: String,
     directory_page: ListPager,
     quick_view: quick_view::Selection,
+    shortcuts: shortcuts::State,
     directory_options: bool,
     employee_status: Option<EmployeeStatus>,
     employee_view: EmployeeView,
@@ -408,6 +410,7 @@ impl HrisApp {
             employee_status: Some(EmployeeStatus::Active),
             directory_page: ListPager::default(),
             quick_view: Default::default(),
+            shortcuts: Default::default(),
             directory_options: false,
             employee_view: EmployeeView::Directory,
             services_state: Default::default(),
@@ -497,6 +500,9 @@ impl HrisApp {
             #[cfg(feature = "qa-screenshot")]
             qa_started: std::time::Instant::now(),
         };
+        if app.desktop.product == crate::desktop::Product::Hris {
+            app.shortcuts.sync(&app.data);
+        }
         #[cfg(feature = "qa-screenshot")]
         {
             if app.data.mode == Mode::Demo {
@@ -661,8 +667,17 @@ impl HrisApp {
                     }
                 }
             }
+            if app.data.mode == Mode::Demo && std::env::var("HRIS_PREVIEW_SHORTCUTS").is_ok() {
+                let view = match std::env::var("HRIS_PREVIEW_SHORTCUTS").as_deref() {
+                    Ok("pinned") => shortcuts::View::Pinned,
+                    Ok("recent") => shortcuts::View::Recent,
+                    _ => shortcuts::View::All,
+                };
+                app.shortcuts.example(&app.data, view);
+            }
             match std::env::var("HRIS_PREVIEW_FORM").as_deref() {
                 Ok("employee") => app.new_employee(),
+                Ok("shortcuts-search") if app.data.mode == Mode::Demo => app.open_employee_finder(),
                 Ok("quick-view") if app.data.mode == Mode::Demo => {
                     app.quick_view.employee = Some(Uuid::from_u128(101));
                 }
@@ -1498,6 +1513,9 @@ impl HrisApp {
                         self.sidebar_last_page = None;
                     }
                     self.data = data;
+                    if self.desktop.product == crate::desktop::Product::Hris {
+                        self.shortcuts.sync(&self.data);
+                    }
                     self.reconcile_employee_record_origin(ctx);
                     if newly_signed_in {
                         self.page = self.desktop.product.landing(&self.data);
@@ -1789,6 +1807,7 @@ impl HrisApp {
     }
 
     fn open_employee(&mut self, id: Uuid) {
+        self.shortcuts.visit(&self.data, id);
         self.employee_visit = None;
         self.employee_record_origin = None;
         self.document_form = None;
@@ -2928,7 +2947,12 @@ impl HrisApp {
             return;
         }
         let preview_only = quick_view::stacked(ui.available_width()) && self.quick_view.employee.is_some();
+        self.shortcuts.notice(ui);
         if !preview_only {
+            if self.shortcuts.controls(ui) {
+                self.quick_view = Default::default();
+                self.directory_page = ListPager::default();
+            }
             ui.horizontal_wrapped(|ui| {
                 queue_search(ui.add_sized(
                     [(ui.available_width() - 495.0).clamp(138.0, 228.0), 36.0],
@@ -3021,7 +3045,7 @@ impl HrisApp {
 
         let query = self.search.trim().to_lowercase();
         let mut total = 0;
-        let rows = self
+        let mut rows = self
             .data
             .employees
             .iter()
@@ -3047,11 +3071,18 @@ impl HrisApp {
                         .contains(&query))
             })
             .collect::<Vec<_>>();
+        self.shortcuts.filter(&mut rows);
         if !preview_only && self.directory_page.controls(ui, rows.len(), "employees") {
             self.quick_view = Default::default();
         }
         let page = self.directory_page.range(rows.len());
-        let action = quick_view::directory(ui, &self.data, &rows[page], &mut self.quick_view);
+        let before = self.quick_view.employee;
+        let action = quick_view::directory(
+            ui, &self.data, &rows[page], &mut self.quick_view, &mut self.shortcuts,
+        );
+        if self.quick_view.employee != before && let Some(id) = self.quick_view.employee {
+            self.shortcuts.visit(&self.data, id);
+        }
         ui.horizontal_wrapped(|ui| {
             ui.small(format!("{} of {total} employees", rows.len()));
             ui.small("Annual leave reflects the current calendar year.");

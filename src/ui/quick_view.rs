@@ -52,7 +52,12 @@ fn detail(ui: &mut Ui, label: &str, value: &str) {
     });
 }
 
-fn preview(ui: &mut Ui, data: &Snapshot, e: &Employee) -> Option<ContactSection> {
+fn preview(
+    ui: &mut Ui,
+    data: &Snapshot,
+    e: &Employee,
+    shortcuts: &mut shortcuts::State,
+) -> Option<ContactSection> {
     let mut open = None;
     let personnel = data.access.allows(Capability::Personnel);
     let p = design::palette(ui);
@@ -74,16 +79,19 @@ fn preview(ui: &mut Ui, data: &Snapshot, e: &Employee) -> Option<ContactSection>
             });
         });
     });
-    if primary(
-        ui,
-        if personnel {
-            "Open & edit record"
-        } else {
-            "Full record"
-        },
-    ) {
-        open = Some(ContactSection::Employment);
-    }
+    ui.horizontal_wrapped(|ui| {
+        if primary(
+            ui,
+            if personnel {
+                "Open & edit record"
+            } else {
+                "Full record"
+            },
+        ) {
+            open = Some(ContactSection::Employment);
+        }
+        shortcuts.pin_button(ui, data, e.id);
+    });
     ui.separator();
     detail(ui, "Job title", &e.job_title);
     detail(ui, "Department", &e.department);
@@ -389,10 +397,11 @@ pub(super) fn directory(
     data: &Snapshot,
     rows: &[&Employee],
     selection: &mut Selection,
+    shortcuts: &mut shortcuts::State,
 ) -> Option<(Uuid, ContactSection)> {
     let index = selection.reconcile(rows);
     if rows.is_empty() {
-        empty(ui, "No employees match these filters.");
+        empty(ui, shortcuts.empty_message());
         return None;
     }
     let width = ui.available_width();
@@ -442,7 +451,7 @@ pub(super) fn directory(
                 .auto_shrink([false, true])
                 .max_height(height - 66.0)
                 .show(ui, |ui| {
-                    action = preview(ui, data, employee);
+                    action = preview(ui, data, employee, shortcuts);
                 });
         });
     };
@@ -464,6 +473,9 @@ pub(super) fn directory(
         });
     } else {
         panel(ui, selection);
+    }
+    if shortcuts.view == shortcuts::View::Pinned && !shortcuts.pinned(employee.id) {
+        selection.employee = None;
     }
     action.map(|section| (employee.id, section))
 }
@@ -512,7 +524,16 @@ mod tests {
                 |ui| {
                     let box_rect = ui
                         .scope(|ui| {
-                            assert!(directory(ui, &data, &rows, &mut selection).is_none());
+                            assert!(
+                                directory(
+                                    ui,
+                                    &data,
+                                    &rows,
+                                    &mut selection,
+                                    &mut shortcuts::State::default()
+                                )
+                                .is_none()
+                            );
                         })
                         .response
                         .rect;

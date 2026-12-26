@@ -1,4 +1,4 @@
-# Workforce Suite User Guide
+# WorkforcePH User Guide
 
 Use your company-supplied applications and accounts. Available screens depend on
 your responsibilities and company settings.
@@ -68,6 +68,15 @@ The highlighted row shows which record you are reading.
 
 On a narrow screen, the preview takes the place of the list. **Close** brings
 the list back at the same position. Changing filters closes the preview.
+
+### Return to an employee
+
+1. Select **Pin** in Quick view to keep up to 12 shortcuts for your account on this PC. Choose **Pinned** to see them. **Unpin** removes only the shortcut.
+2. **Recent** lists the last 10 distinct employees opened this session. Choose **Clear recent** or sign out to clear the list. Pins stay in place.
+3. The search and status filters apply to both lists. If a name is missing, check **More filters** or switch from **Active** to **All statuses**.
+4. Press **Ctrl+K** to see up to five shortcuts, with pinned employees first. Select one to open the record. Typing searches your available records and actions.
+
+Only employees you can still access appear. Demo pins last for the session.
 
 ### Choose what to do next
 

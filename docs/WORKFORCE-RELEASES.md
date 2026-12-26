@@ -1,10 +1,10 @@
 # Versioning and packaging
 
-Workforce Suite contains three independently versioned applications:
+WorkforcePH contains three independently versioned applications:
 
 | Application | Source tag prefix | Package identifier |
 | --- | --- | --- |
-| Workforce HR | `hr-v` | `io.github.tatselkrik.hrisdesktop` |
+| WorkforcePH HR | `hr-v` | `io.github.tatselkrik.hrisdesktop` |
 | Workforce Payroll | `payroll-v` | `io.github.tatselkrik.payrolldesktop` |
 | Workforce Employee | `employee-v` | `io.github.tatselkrik.hrisemployee` |
 

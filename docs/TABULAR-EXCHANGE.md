@@ -1,6 +1,6 @@
 # CSV and Excel exchange
 
-Workforce Suite reads and writes bounded CSV and native `.xlsx` files locally.
+WorkforcePH reads and writes bounded CSV and native `.xlsx` files locally.
 All imports use a review preview followed by the relevant protected transaction;
 selecting a file does not create accounts, bypass approvals or grant permissions.
 

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="title desc">
-  <title id="title">Workforce Suite</title>
+  <title id="title">WorkforcePH</title>
   <desc id="desc">WorkforcePH HR for Windows, alongside Workforce Payroll and Workforce Employee.</desc>
   <defs><clipPath id="edge"><rect width="1280" height="320" rx="24"/></clipPath></defs>
   <g clip-path="url(#edge)">
@@ -8,7 +8,7 @@
       <path d="M197 114l6 3 6-4m12-13 6 3 6-4m13 13 5 2 5-4" stroke="#DBCBFF" stroke-width="1.8" stroke-linecap="round" fill="none"/></g>
     <g transform="translate(62 63)"><rect width="62" height="62" rx="18" fill="#DBCBFF"/><path d="M14 18l7 27h7l3-14 4 14h7l7-27h-7l-4 18-4-18h-6l-4 18-4-18z" fill="#302963"/></g>
     <g font-family="Segoe UI, Arial, sans-serif">
-      <text x="65" y="43" font-size="14" font-weight="600" letter-spacing="3" fill="#DBCBFF">WORKFORCE SUITE</text>
+      <text x="65" y="43" font-size="14" font-weight="600" letter-spacing="3" fill="#DBCBFF">WORKFORCEPH</text>
       <text x="145" y="113" font-size="54" font-weight="700" fill="#FFFFFF">Workforce<tspan fill="#DBCBFF">PH</tspan></text>
       <rect x="534" y="73" width="68" height="46" rx="12" fill="#DBCBFF"/>
       <text x="568" y="105" font-size="25" font-weight="700" fill="#302963" text-anchor="middle">HR</text>

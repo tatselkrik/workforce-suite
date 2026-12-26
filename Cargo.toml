@@ -6,10 +6,10 @@ resolver = "3"
 
 [package]
 name = "hris-desktop"
-version = "1.0.0-beta.32"
+version = "1.0.0-beta.33"
 edition = "2024"
 rust-version = "1.95"
-description = "WorkforcePH HR native desktop and shared Workforce Suite core"
+description = "WorkforcePH HR native desktop and shared WorkforcePH core"
 publish = false
 
 [package.metadata.application]

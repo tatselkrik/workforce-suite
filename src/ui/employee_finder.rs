@@ -42,6 +42,7 @@ fn finder_dialog(
     ctx: &egui::Context,
     data: &Snapshot,
     state: &mut State,
+    shortcuts: &shortcuts::State,
     can_open: bool,
 ) -> egui::ModalResponse<Option<Target>> {
     egui::Modal::new(egui::Id::unique("employee-finder")).show(ctx, |ui| {
@@ -66,7 +67,12 @@ fn finder_dialog(
             query.request_focus();
         }
         ui.small("Search uses your current loaded records and permissions.");
-        let results = search_index::matches(data, &state.query);
+        let mut results = search_index::matches(data, &state.query);
+        if state.query.trim().is_empty() {
+            let mut people = shortcuts.suggestions(data);
+            people.append(&mut results);
+            results = people;
+        }
         if results.is_empty() {
             ui.label("No permitted results match. Try a name, code or page title.");
             return None;
@@ -284,7 +290,7 @@ impl HrisApp {
         }
     }
 
-    fn open_employee_finder(&mut self) {
+    pub(super) fn open_employee_finder(&mut self) {
         if self.employee_finder.is_none() && self.can_open_employee_finder() {
             self.employee_finder = Some(State::new(&self.data));
         }
@@ -323,7 +329,13 @@ impl HrisApp {
             clear_edit_history(ctx, &[QUERY_ID]);
             return;
         }
-        let modal = finder_dialog(ctx, &self.data, &mut state, self.can_open_employee_finder());
+        let modal = finder_dialog(
+            ctx,
+            &self.data,
+            &mut state,
+            &self.shortcuts,
+            self.can_open_employee_finder(),
+        );
         if modal.should_close() {
             clear_edit_history(ctx, &[QUERY_ID]);
             return;
@@ -363,7 +375,13 @@ mod tests {
                     ..Default::default()
                 },
                 |_| {
-                    let dialog = finder_dialog(&ctx, &data, &mut state, can_open);
+                    let dialog = finder_dialog(
+                        &ctx,
+                        &data,
+                        &mut state,
+                        &shortcuts::State::default(),
+                        can_open,
+                    );
                     selection = selection.or(dialog.inner);
                     closed |= dialog.should_close();
                 },

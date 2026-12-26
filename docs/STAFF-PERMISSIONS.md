@@ -1,7 +1,7 @@
 # Protected staff permissions
 
 Current protected membership and responsibility assignments grant access in
-Workforce Suite. User-editable Auth metadata, menu visibility and an account's
+WorkforcePH. User-editable Auth metadata, menu visibility and an account's
 descriptive legacy role label never grant authority. Missing, unknown, foreign,
 archived or revoked scope grants no new access.
 
