@@ -25,14 +25,17 @@ export async function runPortalNotificationTests({db,eq,deny,session,company,own
  // Exercise the other source categories through their real protected writers.
  await session(owner);const policy=(await db.query('select *from public.leave_policies where company_id=$1',[company.id])).rows[0];
  const type={code:'inbox_test',name:'Inbox test leave',active:true,paid:false,use_employee_allowance:false,annual_units:30,accrual:'unlimited',carryover_units:0,carryover_expiry_month:3,approval_chain:[{kind:'reviewer',employee_id:null}]};
- await db.query('select public.save_leave_policy($1::jsonb,$2)',[JSON.stringify({...policy,types:[...policy.types,type]}),policy.revision]);
- const dates=(await db.query("select(now()at time zone timezone)::date::text today,((now()at time zone timezone)::date+7)::text last from public.companies where id=$1",[company.id])).rows[0];
- await session(users.staff);const context=(await db.query('select public.portal_leave_context($1)c',[dates.today])).rows[0].c;
- const leave=(await db.query("select public.portal_submit_leave('inbox_test',$1,$2,'full','PRIVATE_INBOX_LEAVE',$3)id",[dates.today,dates.last,context.policy_revision])).rows[0].id;
+ // One chargeable company day keeps the urgent reminder valid even on a weekend or December 31.
+ const inboxPolicy={...policy,types:[...policy.types,type]};
+ await db.query('select public.save_leave_policy($1::jsonb,$2)',[{...inboxPolicy,workweek:[1,2,3,4,5,6,7],holidays:[]},policy.revision]);
+ const {today}=(await db.query("select(now()at time zone timezone)::date::text today from public.companies where id=$1",[company.id])).rows[0];
+ await session(users.staff);const context=(await db.query('select public.portal_leave_context($1)c',[today])).rows[0].c;
+ const leave=(await db.query("select public.portal_submit_leave('inbox_test',$1,$1,'full','PRIVATE_INBOX_LEAVE',$2)id",[today,context.policy_revision])).rows[0].id;
  await session(owner);await db.query('select public.review_leave($1,0,true,$2)',[leave,'PRIVATE_INBOX_LEAVE_REVIEW']);
  await session(users.staff);const leaveItems=(await inbox()).items.filter(i=>i.target_id===leave);eq(leaveItems.map(i=>i.kind).sort(),['leave-status','leave-upcoming'],'Approved leave produces own decision and upcoming reminder');eq(leaveItems.find(i=>i.kind==='leave-upcoming').urgent,true,'Leave starting today is urgent');eq(JSON.stringify(leaveItems).includes('PRIVATE_INBOX'),false,'Leave inbox excludes reasons/review notes');
  const oldLeaveKey=leaveItems.find(i=>i.kind==='leave-status').key;await mark([oldLeaveKey]);await db.query('select public.portal_cancel_leave($1,1,$2)',[leave,'PRIVATE_INBOX_LEAVE_CANCEL']);
  eq((await inbox()).items.filter(i=>i.target_id===leave).map(i=>i.kind),['leave-status'],'Cancelled leave removes upcoming reminder but retains new decision');await deny('select public.portal_notification_reads($1,true,false)',[[oldLeaveKey]],['PT409']);
+ await session(owner);await db.query('select public.save_leave_policy($1::jsonb,$2)',[inboxPolicy,context.policy_revision]);
  await session(owner);const template=await write('save_shift_template',{name:'Synthetic inbox overtime',days:[1,2,3,4,5,6,7],start_minute:480,end_minute:1020,works_on_holidays:true,active:true,id:null,expected_revision:null,break_rules:[]});await write('assign_shift',{employee_id:people.staff,template_id:template,expected_template_revision:0,expected_sequence:0,effective_on:'2026-01-01',expected_timezone:company.timezone,reason:'Synthetic inbox assignment'});
  const worked=await write('correct_attendance',{attendance_id:null,employee_id:people.staff,work_date:'2026-09-10',checked_in_at:'2026-09-10T00:00:00Z',checked_out_at:'2026-09-10T11:00:00Z',expected_revision:null,reason:'PRIVATE_INBOX_OVERTIME_PUNCH'});
  await session(users.staff);const basis=(await db.query("select public.portal_attendance_context('2026-09-10')c")).rows[0].c;

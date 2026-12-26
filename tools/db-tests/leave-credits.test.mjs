@@ -3,8 +3,9 @@ export async function runLeaveCreditTests({db,eq,deny,session,company,owner,unas
  for(const[n,key,role]of[[1,'admin','administrator'],[2,'hr','hr_generalist'],[3,'manager','manager'],[4,'subject','employee'],[5,'other','employee']]){
   await db.exec('reset role');await db.query('insert into auth.users(id,email,email_confirmed_at)values($1,$2,now())',[id(n),`credit-${key}@example.invalid`]);await session(owner);await db.query('select public.save_company_account($1,$2,$3,true,null,null)',[id(n),`credit-${key}@example.invalid`,role]);people[key]={user:id(n),employee:(await db.query('select employee_id from public.company_members where user_id=$1',[id(n)])).rows[0].employee_id};
  }
- await db.exec('reset role');await db.query("update public.employees set joined_on='2026-01-01',annual_leave_days=15 where id=any($1::uuid[])",[Object.values(people).map(p=>p.employee)]);await db.query('update public.employees set reports_to=$1 where id=$2',[people.manager.employee,people.subject.employee]);
+ await db.exec('reset role');
  const date=(await db.query("select(now()at time zone timezone)::date::text d from public.companies where id=$1",[company.id])).rows[0].d,year=Number(date.slice(0,4));
+ await db.query("update public.employees set joined_on=make_date($2,1,1),annual_leave_days=15 where id=any($1::uuid[])",[Object.values(people).map(p=>p.employee),year]);await db.query('update public.employees set reports_to=$1 where id=$2',[people.manager.employee,people.subject.employee]);
  const plus=async n=>(await db.query('select($1::date+$2::integer)::text d',[date,n])).rows[0].d;
  await session(owner);const policy=(await db.query('select *from public.leave_policies where company_id=$1',[company.id])).rows[0];const types=policy.types.map(t=>t.code==='annual'?{...t,accrual:'upfront',use_employee_allowance:true,carryover_units:8,carryover_expiry_month:3}:t);
  await db.query('select public.save_leave_policy($1,$2)',[{workweek:policy.workweek,holidays:policy.holidays,types},policy.revision]);
@@ -27,7 +28,10 @@ export async function runLeaveCreditTests({db,eq,deny,session,company,owner,unas
  const reverse={...base,id:id(22),units:-6,reverses_id:base.id,expected_revision:1,reason:'Reverse the retained original credit'};
  await no({...reverse,units:-5});await no({...reverse,employee_id:people.other.employee});let reversal=await post(reverse);eq(reversal.company_revision,2,'Linked full reversal advances once');await no({...reverse,id:id(23),expected_revision:2},['PT409']);await no({...reverse,id:id(23),reverses_id:reverse.id,units:6,expected_revision:2});
  await db.exec('reset role');eq((await balance()).available_units,30,'Full reversal restores base without deleting original');
- await session(owner);const scheduled={...base,id:id(24),units:3,effective_on:await plus(2),expected_revision:2};await post(scheduled);await db.exec('reset role');eq((await balance()).available_units,30,'Future credit is not available early');eq((await balance(scheduled.effective_on)).available_units,33,'Future credit applies on its date');
+ await session(owner);const scheduled={...base,id:id(24),units:3,effective_on:await plus(2),expected_revision:2};await post(scheduled);await db.exec('reset role');eq((await balance()).available_units,30,'Future credit is not available early');
+ // A credit scheduled in early January also has the eight units carried from December.
+ const creditYear=Number(scheduled.effective_on.slice(0,4)),expectedUnits=creditYear===year?33:41;
+ eq((await balance(scheduled.effective_on,creditYear)).available_units,expectedUnits,'Future credit applies on its date');
  await session(people.manager.user);let limited=await ctx();eq(limited.entries.length,3,'Manager sees current report credit facts');eq(limited.audit,[],'Manager receives no reasons/references/actor history');eq(JSON.stringify(limited).includes('PRIVATE_CREDIT'),false,'Manager minimal projection omits private fields');eq((await db.query('select id from public.leave_credit_entries')).rows,[],'Manager cannot read ledger table');
  await session(people.subject.user);limited=await ctx();eq(limited.entries.length,3,'Employee sees own credit facts');eq(limited.audit,[],'Own employee context omits HR history');await db.exec('reset role');await db.query("update auth.users set raw_user_meta_data='{\"role\":\"administrator\"}'where id=$1",[people.subject.user]);await session(people.subject.user);await no({...base,id:id(25),expected_revision:3},['42501']);
  await session(people.other.user);eq((await ctx()).entries,[],'Unrelated employee gets no foreign credit');
@@ -38,8 +42,9 @@ export async function runLeaveCreditTests({db,eq,deny,session,company,owner,unas
  await session(owner);await deny('insert into public.leave_credit_state(company_id)values($1)',[company.id],['42501']);await deny('select hris_private.leave_credit_units($1,$2,$3,$4)',[people.subject.employee,'annual',year,date],['42501']);
  // Carry uses unused credited base, respects its cap, and never carries old carry twice.
  await db.exec('reset role');eq((await balance(`${year+1}-01-01`,year+1)).carryover_units,8,'Unused credited base remains subject to carry cap');
- await session(people.subject.user);const portal=(await db.query('select public.portal_leave_context($1::date)r',[scheduled.effective_on])).rows[0].r;eq(portal.types.find(t=>t.code==='annual').balance.available_units,33,'Existing own portal balance context includes dated credits');
- await session(owner);const dates=(await db.query("select d::date::text d from generate_series($1::date+5,make_date($2,12,31),interval'1day')d where extract(isodow from d)::int=any($3::int[])and not exists(select 1 from jsonb_array_elements($4::jsonb)h where(h->>'date')::date=d::date)limit 2",[date,year,policy.workweek,JSON.stringify(policy.holidays)])).rows.map(r=>r.d);
+ await session(people.subject.user);const portal=(await db.query('select public.portal_leave_context($1::date)r',[scheduled.effective_on])).rows[0].r;eq(portal.types.find(t=>t.code==='annual').balance.available_units,expectedUnits,'Existing own portal balance context includes dated credits');
+ // Independent one-day requests can fall in different years.
+ await session(owner);const dates=(await db.query("select d::date::text d from generate_series($1::date+5,$1::date+32,interval'1day')d where extract(isodow from d)::int=any($2::int[])and not exists(select 1 from jsonb_array_elements($3::jsonb)h where(h->>'date')::date=d::date)order by d limit 2",[date,policy.workweek,JSON.stringify(policy.holidays)])).rows.map(r=>r.d);
  eq(dates.length,2,'Two synthetic scheduled dates available');
  await deny('select public.submit_leave($1,$2,$3,$3,$4,$5)',[people.subject.employee,'annual',dates[0],'full','Old native preview is stale'],['PT409']);
  await db.query("select set_config('request.headers',$1,false)",[JSON.stringify({'x-hris-leave-contract':'2','x-hris-leave-credits':'1'})]);
